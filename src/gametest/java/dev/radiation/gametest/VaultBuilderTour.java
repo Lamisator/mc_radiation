@@ -1037,6 +1037,17 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		this.check(holed.get(last) > 20 * again.get(last) + 0.01, "a hole in the roof of " + last + " lets it in: " + text(holed));
 		this.sp.getServer().runOnServer(server -> cut.forEach((p, s) -> server.overworld().setBlock(p, s, Block.UPDATE_CLIENTS)));
 		this.forget();
+		// the same lying in the ground (Radiation 1.19)
+		this.sp.getServer().runOnServer(server -> dev.radiation.api.RadiationApi.groundZero(server.overworld(),
+				new net.minecraft.world.phys.Vec3(mid.getX(), mid.getY(), mid.getZ()), "tsar", 250, 1000));
+		closed = this.doses(rooms);
+		outside = this.doses(out);
+		this.check(worst(outside) > 180 && worst(closed) < 0.25, "ground zero in the ground, door closed: outside " + text(outside) + "inside " + text(closed));
+		this.door(true);
+		open = this.doses(rooms);
+		this.check(this.depth > 0 ? worst(open) < 0.25 : open.get("0_gear room") > closed.get("0_gear room"), "ground zero in the ground, door open: " + text(open));
+		this.door(false);
+		this.sp.getServer().runOnServer(server -> dev.radiation.world.Contamination.clear(server.overworld(), mid, 2000));
 		// a zone over everything
 		this.sp.getServer().runOnServer(server -> {
 			var zone = new dev.radiation.world.RadiationSources.Zone();

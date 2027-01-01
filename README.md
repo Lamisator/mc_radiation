@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.18.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.19.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -321,6 +321,11 @@ contamination** (spilled fission products) has a half-life of 3650 Minecraft day
 **Neutrons make ground and water radioactive** (since 1.18.0): a neutron weapon ([RedButton](https://github.com/Lamisator/mc_redbutton)
 1.14.1) leaves a third kind of contamination, *activation*. It is strong, halves every four minutes and is gone after one
 Minecraft day, in water as on land. Where several bursts overlap, the strongest counts. The sprayer washes it off sooner.
+
+**A nuke's ground zero lies in the ground and in the water too** (since 1.19.0, with RedButton 1.15.0), crater floor, walls and
+rubble included. It is as strong as before and fades [as before](#radioactive-clouds-wind-and-rain), the sooner the smaller the
+warhead, but now the probe finds it and the sprayer washes it off. Several detonations add up. Deep water shields whoever stands
+beside it; puddles up to three blocks deep do so only partly.
 
 **Water gets contaminated too.** Fallout that comes down on a lake or river goes into the water, so does the runoff of a
 decontamination, and a lake slowly mixes: every 20 seconds a contaminated patch gives a tenth of its excess to the water
@@ -642,6 +647,9 @@ by itself once it is down to nothing. `updateSource(level, name, pos, rads, radi
 cloud. Fission's radioactive clouds and fallout use both. Since 1.9.0 sources named `nuke_...` (RedButton's ground zero)
 get a half-life and lifetime by themselves, from `clouds.groundZeroDays` for the warhead in their name.
 
+Since 1.19.0 `groundZero(level, centre, warhead, rads, radius)` puts the ground zero of a detonation into the ground and the water
+instead. Call `settleGround(level, centre, radius)` once the crater is dug, so that it comes to lie on the new surface.
+
 Since 1.10.0 `pulse(level, key, pos, radsAtOneMetre, radius, ticks)` makes something that is not a block radiate for
 a while (an item on the ground, a cask on a wagon): renew it every few seconds under the same key, it goes out by itself.
 `contaminate(level, surface, rads)` adds lasting contamination to the patch at `surface` (the air block above the floor,
@@ -674,7 +682,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.18.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.19.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

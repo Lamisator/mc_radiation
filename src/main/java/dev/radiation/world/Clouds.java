@@ -304,7 +304,7 @@ public final class Clouds {
 		dev.radiation.config.RadiationConfig.Clouds cfg = dev.radiation.config.RadiationConfig.get().clouds;
 		String rest = s.name.substring(5);
 		String warhead = rest.indexOf('_') < 0 ? rest : rest.substring(0, rest.indexOf('_'));
-		long lifetime = Math.round(cfg.groundZeroDays.getOrDefault(warhead, cfg.falloutLifetimeDays) * 24000.0);
+		long lifetime = groundZeroLifetime(warhead);
 		long half = lifetime > 0 ? Math.min(IODINE_HALF_LIFE, lifetime / 5) : IODINE_HALF_LIFE;
 		long longHalf = Math.round(cfg.falloutLongHalfLifeDays * 24000.0);
 		if (lifetime > 0) {
@@ -320,6 +320,12 @@ public final class Clouds {
 		s.longHalfLifeTicks = longHalf;
 		s.lifetimeTicks = lifetime;
 		return true;
+	}
+
+	/** Ticks after which the ground zero of such a warhead is gone; 0 = never. */
+	public static long groundZeroLifetime(String warhead) {
+		dev.radiation.config.RadiationConfig.Clouds cfg = dev.radiation.config.RadiationConfig.get().clouds;
+		return Math.round(cfg.groundZeroDays.getOrDefault(warhead, cfg.falloutLifetimeDays) * 24000.0);
 	}
 
 	/** Fallout does not stay forever: its caesium decays too, and it is gone after falloutLifetimeDays. */

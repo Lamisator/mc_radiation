@@ -134,6 +134,16 @@ final class Regrowth {
 		return s.is(Blocks.VINE) ? 100_000 - pos.getY() : pos.getY();
 	}
 
+	/** Whether the trunk that natural leaves hung on still stands. */
+	private static boolean trunk(ServerLevel level, BlockPos pos, BlockState leaves) {
+		if (!leaves.hasProperty(LeavesBlock.DISTANCE) || leaves.getValue(LeavesBlock.PERSISTENT)) return true;
+		for (BlockPos p : BlockPos.withinManhattan(pos, 6)) {
+			if (!level.hasChunk(p.getX() >> 4, p.getZ() >> 4)) return true;      // cannot tell
+			if (level.getBlockState(p).is(BlockTags.LOGS)) return true;
+		}
+		return false;
+	}
+
 	static void regrow(ServerLevel level, long chunk) {
 		var chunks = LOST.get(RadiationTracker.dimensionId(level));
 		var lost = chunks == null ? null : chunks.get(chunk);
@@ -165,6 +175,11 @@ final class Regrowth {
 				continue;
 			}
 			boolean leaves = e.before.is(BlockTags.LEAVES);
+			if (leaves && !trunk(level, pos, e.before)) {
+				lost.remove(pos.asLong());      // the tree is gone (felled, blown away): nothing for them to grow on
+				dirty = true;
+				continue;
+			}
 			if (leaves && !level.isUnobstructed(e.before, pos, CollisionContext.empty())) continue;      // someone is in there
 			level.setBlock(pos, e.before, leaves ? Block.UPDATE_ALL : QUIET);
 			if (leaves) level.scheduleTick(pos, e.before.getBlock(), 1);      // it may remember a trunk out of reach: look again

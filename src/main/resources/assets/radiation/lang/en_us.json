@@ -101,6 +101,7 @@
   "message.radiation.probe.total": "Patch: %s rad/s (one metre above an even patch of it)",
   "message.radiation.probe.fallout": "  fallout: %s rad/s (fades away)",
   "message.radiation.probe.activated": "  activated by neutrons: %s rad/s (gone within a day)",
+  "message.radiation.probe.ground_zero": "  nuclear detonation: %s rad/s (fades away, the sooner the smaller the warhead)",
   "message.radiation.probe.lasting": "  lasting (fission products): %s rad/s (stays until washed off)",
   "message.radiation.probe.near": "Strongest patch next to it: %s rad/s",
   "message.radiation.geiger_sound.on": "Geiger clicks on, volume %s %% (/geiger volume <0-200>, /geiger off)",

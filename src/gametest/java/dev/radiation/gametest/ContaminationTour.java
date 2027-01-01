@@ -110,6 +110,10 @@ public class ContaminationTour implements FabricClientGameTest {
 			});
 			System.out.println("[contamination] " + act);
 
+			for (String line : sp.getServer().computeOnServer(server -> this.groundZero(server))) {
+				System.out.println("[contamination] " + line);
+			}
+
 			// a swim in the pond: rads before and after 10 seconds under water
 			float before = sp.getServer().computeOnServer(server -> RadiationTracker.getRads(server.getPlayerList().getPlayers().get(0)));
 			sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(24.5, this.g - 1.5, 4.5));
@@ -118,6 +122,120 @@ public class ContaminationTour implements FabricClientGameTest {
 			float after = sp.getServer().computeOnServer(server -> RadiationTracker.getRads(server.getPlayerList().getPlayers().get(0)));
 			System.out.println(String.format(Locale.ROOT, "[contamination] swimming 10 s in the pond: %.1f -> %.1f rad", before, after));
 		}
+	}
+
+	/** Ground zeros in the ground: the decay of every warhead, craters, slopes, drained ponds, saving (also the older file). */
+	private java.util.List<String> groundZero(net.minecraft.server.MinecraftServer server) {
+		ServerLevel level = server.overworld();
+		var data = server.getWorldData().overworldData();
+		java.util.List<String> out = new java.util.ArrayList<>();
+		long t0 = level.getGameTime();
+		int z = -400, i = 0;
+		for (String w : new String[]{"tactical", "fission", "thermonuclear", "tsar", "fusion"}) {
+			int x = 200 * i++;
+			level.getChunk(x >> 4, z >> 4);
+			BlockPos p = new BlockPos(x + 2, this.g + 1, z + 2);
+			dev.radiation.api.RadiationApi.groundZero(level, new Vec3(x + 2, this.g + 1, z + 2), w, 100, 40);
+			var src = new dev.radiation.world.RadiationSources.PointSource();
+			src.name = "nuke_" + w + "_0_0";
+			src.rads = 100;
+			dev.radiation.world.Clouds.nuclear(src, t0);
+			StringBuilder s = new StringBuilder();
+			boolean ok = true;
+			for (double f : new double[]{0, 0.1, 0.5, 0.9, 1.01}) {
+				data.setGameTime(t0 + (long) (src.lifetimeTicks * f));
+				float now = Contamination.read(level, p).groundZero(), was = src.radsAt(level.getGameTime());
+				ok &= Math.abs(now - was) < 0.01 + was * 0.001;
+				s.append(String.format(Locale.ROOT, " %.2f (source %.2f)", now, was));
+			}
+			data.setGameTime(t0);
+			out.add((ok ? "PASS " : "FAIL ") + w + " fades as its source did:" + s);
+		}
+		// two kinds on one spot add up and keep their own clocks; an even field irradiates as much as it says
+		Vec3 both = new Vec3(2, this.g + 1, -800);
+		level.getChunk(0, -50);
+		level.getChunk(-1, -50);
+		level.getChunk(0, -51);
+		level.getChunk(-1, -51);
+		dev.radiation.api.RadiationApi.groundZero(level, both, "tactical", 100, 40);
+		dev.radiation.api.RadiationApi.groundZero(level, both, "tsar", 100, 40);
+		BlockPos b = new BlockPos(2, this.g + 1, -799);
+		float sum = Contamination.at(level, b);
+		Contamination.save();
+		Contamination.load(server);
+		float again = Contamination.at(level, b);
+		data.setGameTime(t0 + 25000);
+		float tsar = Contamination.at(level, b);
+		data.setGameTime(t0);
+		out.add((sum > 150 && Math.abs(again - sum) < 0.01 && tsar > sum * 0.4 && tsar < sum * 0.5 ? "PASS " : "FAIL ") + "tactical and Tsar together " + sum + ", loaded again " + again
+				+ ", a day later only the Tsar's " + tsar);
+		// a crater: what lay on the surface lies on its floor and its walls, once
+		for (BlockPos q : BlockPos.betweenClosed(-12, this.g - 2, -812, 15, this.g, -789)) {
+			double r = Math.hypot(q.getX() - 2, q.getZ() + 800);
+			if (r < 8 && q.getY() > this.g - 3 + r / 3) level.setBlock(q, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+		}
+		float hanging = RadiationTracker.exposureAt(level, new Vec3(2.5, this.g - 0.5, -799.5), null);
+		dev.radiation.api.RadiationApi.settleGround(level, both, 40);
+		int floor = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 2, -799);
+		float settled = Contamination.at(level, new BlockPos(2, floor, -799));
+		int miss = 0, all = 0;
+		for (int x = -10; x <= 14; x++) for (int zz = -812; zz <= -788; zz++) {
+			all++;
+			int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, zz);
+			if (Contamination.read(level, new BlockPos(x, y, zz)).groundZero() <= 0) miss++;
+		}
+		out.add((floor < this.g && Math.abs(settled - sum) < 0.01 && miss == 0 ? "PASS " : "FAIL ") + "crater floor at " + floor + " (land " + (this.g + 1) + "): " + settled
+				+ " rad/s, the probe misses " + miss + " of " + all + " places; exposure before settling " + hanging + ", after "
+				+ RadiationTracker.exposureAt(level, new Vec3(2.5, floor + 1, -799.5), null));
+		float washed = Contamination.wash(level, new BlockPos(2, floor, -799), 2.5, 0.5f, 0);
+		float left = Contamination.at(level, new BlockPos(2, floor, -799));
+		out.add((washed > 0 && Math.abs(left - settled / 2) < 0.1 ? "PASS " : "FAIL ") + "washing the crater: " + settled + " -> " + left);
+		// water in the crater, then drained again
+		for (int y = floor; y <= this.g; y++) for (int x = -1; x <= 5; x++) for (int zz = -803; zz <= -797; zz++) {
+			level.setBlock(new BlockPos(x, y, zz), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+		dev.radiation.api.RadiationApi.settleGround(level, both, 40);
+		BlockPos in = new BlockPos(2, this.g, -799);
+		float wet = Contamination.read(level, in).water() ? Contamination.at(level, in) : -1;
+		for (int y = floor; y <= this.g; y++) for (int x = -1; x <= 5; x++) for (int zz = -803; zz <= -797; zz++) {
+			level.setBlock(new BlockPos(x, y, zz), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+		dev.radiation.api.RadiationApi.settleGround(level, both, 40);
+		float dry = Contamination.at(level, new BlockPos(2, floor, -799));
+		out.add((Math.abs(wet - left) < 0.1 && Math.abs(dry - left) < 0.1 ? "PASS " : "FAIL ") + "flooded: " + wet + " rad/s in the water, drained again: " + dry + " on the ground");
+		// a file of Radiation 1.18
+		try {
+			java.nio.file.Path f = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("radiation_contamination.dat");
+			Contamination.save();
+			byte[] mine = java.nio.file.Files.readAllBytes(f);
+			try (var o = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(java.nio.file.Files.newOutputStream(f)))) {
+				o.writeInt(2);
+				o.writeInt(1);
+				o.writeUTF("minecraft:overworld");
+				o.writeInt(2);
+				for (int k = 0; k < 2; k++) {
+					o.writeInt(0);
+					o.writeInt(-250 + k);
+					o.writeInt(this.g + 1);
+					o.writeFloat(3);
+					o.writeFloat(0.15f);
+					o.writeLong(t0);
+					o.writeFloat(2);
+					o.writeLong(t0);
+					o.writeFloat(1);
+					o.writeLong(t0);
+				}
+				o.writeInt(0);
+			}
+			Contamination.load(server);
+			Contamination.Reading r = Contamination.read(level, new BlockPos(2, this.g + 1, -998));
+			out.add((Math.abs(r.total() - 6) < 0.01 && Contamination.groundPatches() == 2 ? "PASS " : "FAIL ") + "a file of 1.18: " + r);
+			java.nio.file.Files.write(f, mine);
+			Contamination.load(server);
+		} catch (java.io.IOException e) {
+			out.add("FAIL " + e);
+		}
+		return out;
 	}
 
 	private static String geiger() {

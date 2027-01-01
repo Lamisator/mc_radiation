@@ -29,10 +29,12 @@ import java.util.function.Consumer;
  * a chest, runoff from decontamination. Kept per 4x4 column and per height (a spill on a hall floor and fallout on its roof
  * are different patches), so it can be washed off a small area again.
  *
- * <p>Each patch holds three parts. <b>Fallout</b> fades like iodine-131 except for a long-lived share like caesium-137, and is
+ * <p>Each patch holds four parts. <b>Fallout</b> fades like iodine-131 except for a long-lived share like caesium-137, and is
  * gone after {@code clouds.falloutLifetimeDays} (the same rules as 1.9's fallout sources). <b>Lasting</b> contamination
  * (spilled fission products) has the half-life {@code contamination.lastingHalfLifeDays} and stays until it is washed off.
  * <b>Activation</b> (ground made radioactive by the neutrons of a neutron weapon) is strong and gone after a day.
+ * <b>Ground zero</b> of a nuclear detonation fades by its warhead: a tactical one is gone after a day, a Tsar's after 40
+ * ({@code clouds.groundZeroDays}).
  *
  * <p>Ground patches irradiate whatever is near (dose rate measured one metre above an even patch; neighbours within a few
  * blocks count, walls and roofs shield). Water patches irradiate whoever is in that water; a lake mixes slowly.
@@ -44,10 +46,39 @@ public final class Contamination {
 	/** Iodine-131: 8 days; the long-lived share fades with clouds.falloutLongHalfLifeDays. */
 	static final long IODINE_HALF_LIFE = 8 * 24000L;
 	private static final float GONE = 0.0005f;
-	private static final int FILE_VERSION = 2;
+	private static final int FILE_VERSION = 3;
 	/** Activated ground halves this fast and is gone after {@link #ACTIVATION_LIFETIME} (fading out over its last fifth). */
 	private static final long ACTIVATION_HALF_LIFE = 4800;
 	private static final long ACTIVATION_LIFETIME = 24000;
+
+	/** The share of a ground zero that decays slowly (like caesium next to iodine in fallout). */
+	private static final double ZERO_LONG_LIVED = 0.15;
+	/** Washing a slope: how far the patches beside the one sprayed at may be above or below it. */
+	private static final int SLOPE = 8;
+
+	/** What nuclear detonations of one kind left in a patch: {@code rads} at {@code at}, gone {@code life} ticks later (0 = never). */
+	private static final class Zero {
+		final long life;
+		float rads;
+		long at;
+
+		Zero(long life) {
+			this.life = life;
+		}
+
+		/** The same decay as a ground zero source had (Clouds.nuclear). */
+		static double left(long age, long life) {
+			double half = life > 0 ? Math.min(IODINE_HALF_LIFE, life / 5.0) : IODINE_HALF_LIFE;
+			double longHalf = RadiationConfig.get().clouds.falloutLongHalfLifeDays * 24000.0;
+			if (life > 0) longHalf = longHalf > 0 ? Math.min(longHalf, life / 2.0) : life / 2.0;
+			double v = (1 - ZERO_LONG_LIVED) * Math.pow(0.5, age / half) + ZERO_LONG_LIVED * (longHalf > 0 ? Math.pow(0.5, age / longHalf) : 1);
+			return life > 0 ? v * Math.clamp((life - age) / (0.2 * life), 0, 1) : v;
+		}
+
+		float now(long now) {
+			return (float) (rads * left(Math.max(0, now - at), life));
+		}
+	}
 
 	/** One contaminated patch: a 4x4 column at one height. */
 	public static final class Patch {
@@ -63,6 +94,8 @@ public final class Contamination {
 		/** Activation (rad/s) at {@link #activatedAt}. */
 		float activated;
 		long activatedAt;
+		/** Ground zeros, one entry per lifetime; null = none (most patches). */
+		List<Zero> zeros;
 
 		Patch(int cx, int cz, int y) {
 			this.cx = cx;
@@ -71,7 +104,42 @@ public final class Contamination {
 		}
 
 		public float radsAt(long now) {
-			return falloutAt(now) + lastingAt(now) + activatedAt(now);
+			return falloutAt(now) + lastingAt(now) + activatedAt(now) + zeroAt(now);
+		}
+
+		float zeroAt(long now) {
+			if (zeros == null) return 0;
+			float sum = 0;
+			for (Zero z : zeros) sum += z.now(now);
+			return sum;
+		}
+
+		/** Ground zero (rad/s now) of a detonation {@code since} then; what is there of the same kind goes on fading on the younger clock. */
+		void addZero(long now, float rads, long life, long since) {
+			Zero z = null;
+			if (zeros == null) zeros = new ArrayList<>(1);
+			for (Zero e : zeros) if (e.life == life) z = e;
+			if (z == null) zeros.add(z = new Zero(life));
+			float had = z.now(now);
+			long at = had > 0 ? Math.max(z.at, since) : since;
+			double left = Zero.left(Math.max(0, now - at), life);
+			if (left < 1e-4) return;
+			z.rads = (float) ((had + rads) / left);
+			z.at = at;
+		}
+
+		/** Gets {@code share} of everything another patch holds now (which keeps it: see {@link #scale}). */
+		void take(long now, Patch from, float share) {
+			float f = from.falloutAt(now) * share, l = from.lastingAt(now) * share, a = from.activatedAt(now) * share;
+			if (f > 0) addFallout(now, f, from.longShare);
+			if (l > 0) addLasting(now, l);
+			if (a > 0) addActivated(now, a, from.activatedAt);
+			if (from.zeros != null) {
+				for (Zero z : from.zeros) {
+					float r = z.now(now) * share;
+					if (r > 0) addZero(now, r, z.life, z.at);
+				}
+			}
 		}
 
 		float falloutAt(long now) {
@@ -149,6 +217,7 @@ public final class Contamination {
 			fallout *= keep;
 			lasting *= keep;
 			activated *= keep;
+			if (zeros != null) for (Zero z : zeros) z.rads *= keep;
 		}
 	}
 
@@ -205,6 +274,15 @@ public final class Contamination {
 							p.activated = in.readFloat();
 							p.activatedAt = in.readLong();
 						}
+						if (fileVersion >= 3) {
+							for (int k = in.readByte(); k > 0; k--) {
+								if (p.zeros == null) p.zeros = new ArrayList<>(1);
+								Zero z = new Zero(in.readLong());
+								z.rads = in.readFloat();
+								z.at = in.readLong();
+								p.zeros.add(z);
+							}
+						}
 						cols.computeIfAbsent(column(p.cx, p.cz), k -> new ArrayList<>(1)).add(p);
 					}
 				}
@@ -244,6 +322,14 @@ public final class Contamination {
 							out.writeLong(p.lastingAt);
 							out.writeFloat(p.activated);
 							out.writeLong(p.activatedAt);
+							out.writeByte(p.zeros == null ? 0 : p.zeros.size());
+							if (p.zeros != null) {
+								for (Zero z : p.zeros) {
+									out.writeLong(z.life);
+									out.writeFloat(z.rads);
+									out.writeLong(z.at);
+								}
+							}
 						}
 					}
 				}
@@ -368,16 +454,91 @@ public final class Contamination {
 				if (k <= 0) continue;
 				float value = (float) (rads * k * k);
 				if (value < GONE * 10) continue;
-				// a patch from before the land was loaded: give it its height first, or the column would count twice
-				List<Patch> list = patches(GROUND, dim, cx, cz, false);
-				if (list != null) {
-					for (Patch p : List.copyOf(list)) {
-						if (p.y == UNKNOWN) settle(level, p, GROUND.get(dim));
-					}
-				}
+				settleColumn(level, dim, cx, cz);
 				land(level, cx * 4 + 2, UNKNOWN, cz * 4 + 2, p -> p.activate(now, value));
 			}
 		}
+	}
+
+	/** Gives patches from before the land was loaded their height, or the column would count twice. */
+	private static void settleColumn(ServerLevel level, String dim, int cx, int cz) {
+		List<Patch> list = patches(GROUND, dim, cx, cz, false);
+		if (list != null) {
+			for (Patch p : List.copyOf(list)) {
+				if (p.y == UNKNOWN) settle(level, p, GROUND.get(dim));
+			}
+		}
+	}
+
+	/**
+	 * Ground zero of a nuclear detonation: {@code rads} at {@code centre}, falling off with the square of the distance towards
+	 * {@code radius}, on the land and in the water. Detonations add up, each kind fading with its own {@code life} (ticks).
+	 */
+	public static void groundZero(ServerLevel level, Vec3 centre, double rads, double radius, long life) {
+		long now = level.getGameTime();
+		String dim = RadiationTracker.dimensionId(level);
+		for (int cx = (int) Math.floor((centre.x - radius) / 4); cx <= (int) Math.floor((centre.x + radius) / 4); cx++) {
+			for (int cz = (int) Math.floor((centre.z - radius) / 4); cz <= (int) Math.floor((centre.z + radius) / 4); cz++) {
+				int x = cx * 4 + 2, z = cz * 4 + 2, s = surface(level, x, z);
+				double dx = x - centre.x, dz = z - centre.z, dy = s == UNKNOWN ? 0 : s - centre.y;
+				double k = 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / radius;
+				if (k <= 0) continue;
+				float value = (float) (rads * k * k);
+				if (value < GONE * 10) continue;
+				settleColumn(level, dim, cx, cz);
+				land(level, x, UNKNOWN, z, p -> p.addZero(now, value, life, now));
+			}
+		}
+	}
+
+	/**
+	 * The land within {@code radius} has changed its shape (a crater): contamination left hanging in the air falls down, and that
+	 * of a ground zero ends up on the new surface, rubble and ejecta included, or in the water that is there now.
+	 */
+	public static void resettle(ServerLevel level, double x, double z, double radius) {
+		String dim = RadiationTracker.dimensionId(level);
+		long now = level.getGameTime();
+		for (int cx = (int) Math.floor((x - radius) / 4); cx <= (int) Math.floor((x + radius) / 4); cx++) {
+			for (int cz = (int) Math.floor((z - radius) / 4); cz <= (int) Math.floor((z + radius) / 4); cz++) {
+				int mx = cx * 4 + 2, mz = cz * 4 + 2;
+				if ((mx - x) * (mx - x) + (mz - z) * (mz - z) > radius * radius) continue;
+				int s = surface(level, mx, mz);
+				List<Patch> wet = patches(WATER, dim, cx, cz, false);
+				if (wet != null && s != UNKNOWN) {
+					for (Patch p : List.copyOf(wet)) {
+						if (water(level, mx, p.y - 1, mz)) continue;
+						wet.remove(p);      // the water is gone, what was in it is not
+						patch(GROUND, dim, cx, cz, UNKNOWN).take(now, p, 1);
+						dirty = true;
+					}
+				}
+				List<Patch> list = patches(GROUND, dim, cx, cz, false);
+				if (list == null) continue;
+				for (Patch p : list) {
+					if (p.y != UNKNOWN && (p.zeros != null ? p.y != s : s != UNKNOWN && p.y > s)) {
+						p.y = UNKNOWN;
+						dirty = true;
+					}
+				}
+				settleColumn(level, dim, cx, cz);
+				for (int i = list.size() - 1; i > 0; i--) {
+					for (int j = 0; j < i; j++) {
+						if (list.get(j).y == list.get(i).y) {
+							list.get(j).take(now, list.remove(i), 1);
+							break;
+						}
+					}
+				}
+			}
+		}
+		version++;
+	}
+
+	/** Whether {@code (x, y, z)}, an air block above the ground, belongs to a patch: at its height, or both on the surface of a slope. */
+	private static boolean matches(ServerLevel level, Patch p, int x, int y, int z) {
+		if (p.y == UNKNOWN) return false;
+		int d = Math.abs(p.y - y);
+		return d <= 1 || Math.abs(surface(level, x, z) - y) <= 1 && Math.abs(surface(level, p.cx * 4 + 2, p.cz * 4 + 2) - p.y) <= 1;
 	}
 
 	/** Lasting contamination (spilled fission products...) on the surface at {@code pos} (the air block above it). */
@@ -396,19 +557,45 @@ public final class Contamination {
 		String dim = RadiationTracker.dimensionId(level);
 		boolean wet = level.getFluidState(pos).is(FluidTags.WATER);
 		List<Patch> list = patches(wet ? WATER : GROUND, dim, pos.getX() >> SHIFT, pos.getZ() >> SHIFT, false);
+		Patch mixed = mixed(level, pos, wet);
+		if (mixed != null) return mixed.radsAt(now);
 		if (list == null) return 0;
 		float most = 0;
 		for (Patch p : list) {
-			boolean match = wet ? p.y >= pos.getY() && p.y - pos.getY() <= 64 : p.y != UNKNOWN && Math.abs(p.y - pos.getY()) <= 1;
+			boolean match = wet ? p.y >= pos.getY() && p.y - pos.getY() <= 64 : matches(level, p, pos.getX(), pos.getY(), pos.getZ());
 			if (match) most = Math.max(most, p.radsAt(now));
 		}
 		return most;
 	}
 
-	/** What a Geiger counter reads off one patch: fallout, lasting and activated parts now (rad/s), water or ground, and the strongest patch next to it. */
-	public record Reading(float fallout, float lasting, float activated, boolean water, int y, float strongestNear) {
+	/**
+	 * A 4x4 column can be half land, half water (a shore, puddles in a crater), but what comes down lies in one patch, where its
+	 * middle is. This is that patch for a place in the other half; null if the place has a patch of its own, or there is none.
+	 */
+	private static Patch mixed(ServerLevel level, BlockPos pos, boolean wet) {
+		String dim = RadiationTracker.dimensionId(level);
+		int cx = pos.getX() >> SHIFT, cz = pos.getZ() >> SHIFT;
+		List<Patch> other = patches(wet ? GROUND : WATER, dim, cx, cz, false);
+		if (other == null) return null;
+		List<Patch> own = patches(wet ? WATER : GROUND, dim, cx, cz, false);
+		if (own != null) {
+			for (Patch p : own) {
+				if (wet ? p.y >= pos.getY() && p.y - pos.getY() <= 64 : matches(level, p, pos.getX(), pos.getY(), pos.getZ())) return null;
+			}
+		}
+		int y = pos.getY();
+		if (wet) {
+			y = surface(level, pos.getX(), pos.getZ());
+			if (y == UNKNOWN || y < pos.getY() || y - pos.getY() > 64) return null;
+		}
+		for (Patch p : other) if (matches(level, p, pos.getX(), y, pos.getZ())) return p;
+		return null;
+	}
+
+	/** What a Geiger counter reads off one patch: fallout, lasting, activated and ground zero parts now (rad/s), water or ground, and the strongest patch next to it. */
+	public record Reading(float fallout, float lasting, float activated, float groundZero, boolean water, int y, float strongestNear) {
 		public float total() {
-			return fallout + lasting + activated;
+			return fallout + lasting + activated + groundZero;
 		}
 	}
 
@@ -422,20 +609,21 @@ public final class Contamination {
 		boolean wet = level.getFluidState(pos).is(FluidTags.WATER);
 		Map<String, Long2ObjectOpenHashMap<List<Patch>>> map = wet ? WATER : GROUND;
 		int cx = pos.getX() >> SHIFT, cz = pos.getZ() >> SHIFT;
-		float fallout = 0, lasting = 0, activated = 0, near = 0;
+		float fallout = 0, lasting = 0, activated = 0, zero = 0, near = 0;
 		int y = pos.getY();
 		for (int dx = -1; dx <= 1; dx++) {
 			for (int dz = -1; dz <= 1; dz++) {
 				List<Patch> list = patches(map, dim, cx + dx, cz + dz, false);
 				if (list == null) continue;
 				for (Patch p : list) {
-					boolean match = wet ? p.y >= pos.getY() && p.y - pos.getY() <= 64 : p.y != UNKNOWN && Math.abs(p.y - pos.getY()) <= 1;
+					boolean match = wet ? p.y >= pos.getY() && p.y - pos.getY() <= 64 : matches(level, p, pos.getX(), pos.getY(), pos.getZ());
 					if (!match) continue;
 					if (dx == 0 && dz == 0) {
-						if (p.radsAt(now) > fallout + lasting + activated) {
+						if (p.radsAt(now) > fallout + lasting + activated + zero) {
 							fallout = p.falloutAt(now);
 							lasting = p.lastingAt(now);
 							activated = p.activatedAt(now);
+							zero = p.zeroAt(now);
 							y = p.y;
 						}
 					} else {
@@ -444,35 +632,42 @@ public final class Contamination {
 				}
 			}
 		}
-		return new Reading(fallout, lasting, activated, wet, y, near);
-	}
-
-	/** Fallout-like contamination in the water patch at {@code pos} (runoff). */
-	private static void intoWater(ServerLevel level, Patch water, float fallout, float share, float lasting, float activated, long activatedAt) {
-		long now = level.getGameTime();
-		if (fallout > 0) water.addFallout(now, fallout, share);
-		if (lasting > 0) water.addLasting(now, lasting);
-		if (activated > 0) water.addActivated(now, activated, activatedAt);
-		dirty = true;
+		Patch mixed = mixed(level, pos, wet);
+		if (mixed != null) {
+			return new Reading(mixed.falloutAt(now), mixed.lastingAt(now), mixed.activatedAt(now), mixed.zeroAt(now), wet, mixed.y, near);
+		}
+		return new Reading(fallout, lasting, activated, zero, wet, y, near);
 	}
 
 	// ------------------------------------------------------------------ dose rates
 
 	/**
 	 * Dose rate at a point from contaminated ground near it: every patch within a few blocks counts by how near it is
-	 * (an even field gives its own value one metre above it), weaker higher up, shielded by what lies in between.
+	 * (an even field gives its own value one metre above it), weaker higher up, shielded by what lies in between. A ground zero
+	 * lies all over the land, so for that part it counts how well the place is enclosed on all sides ({@link Shelter}), or how
+	 * little lies between it and the patch if that is less (on the floor of a crater).
 	 */
 	public static double groundDose(ServerLevel level, Vec3 pos, RadiationConfig config) {
 		Long2ObjectOpenHashMap<List<Patch>> cols = GROUND.get(RadiationTracker.dimensionId(level));
-		if (cols == null || cols.isEmpty()) return 0;
+		Long2ObjectOpenHashMap<List<Patch>> wet = WATER.get(RadiationTracker.dimensionId(level));
+		if (wet != null && (wet.isEmpty() || level.getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER))) wet = null;      // (waterDose)
+		if (cols == null) cols = new Long2ObjectOpenHashMap<>();
+		if (cols.isEmpty() && wet == null) return 0;
 		long now = level.getGameTime();
 		int pcx = (int) Math.floor(pos.x) >> SHIFT, pcz = (int) Math.floor(pos.z) >> SHIFT;
 		double weights = 0, sum = 0;
+		float open = -1;      // share of a ground zero that gets in from all around, looked up when needed
 		for (int cx = pcx - 1; cx <= pcx + 1; cx++) {
 			for (int cz = pcz - 1; cz <= pcz + 1; cz++) {
 				double dx = cx * 4 + 2 - pos.x, dz = cz * 4 + 2 - pos.z;
 				double w = 1 / (1 + (dx * dx + dz * dz) / 16);
 				weights += w;
+				double puddle = wet == null ? 0 : puddle(level, wet.get(column(cx, cz)), pos, now) * w;
+				if (puddle > EmitterIndex.NEGLIGIBLE) {
+					if (open < 0) open = Shelter.fromFallout(level, pos, config);
+					int top = wet.get(column(cx, cz)).getFirst().y;
+					sum += puddle * (open > 0.99 ? open : Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, top + 0.5, cz * 4 + 2), pos, null, config)));
+				}
 				List<Patch> list = cols.get(column(cx, cz));
 				if (list == null) continue;
 				for (int i = 0; i < list.size(); i++) {
@@ -491,6 +686,15 @@ public final class Contamination {
 					double h = pos.y - p.y;
 					if (h < -24 || h > 64) continue;
 					double height = h <= 1.5 ? 1 : 1 / (1 + (h - 1.5) / 8);
+					if (p.zeros != null) {
+						float z = p.zeroAt(now);
+						rads -= z;
+						if (z * w * height > EmitterIndex.NEGLIGIBLE) {
+							if (open < 0) open = Shelter.fromFallout(level, pos, config);
+							sum += z * w * height * (open > 0.99 ? open
+									: Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, p.y + 0.5, cz * 4 + 2), pos, null, config)));
+						}
+					}
 					double value = rads * w * height;
 					if (value < EmitterIndex.NEGLIGIBLE) continue;
 					Vec3 from = new Vec3(cx * 4 + 2, p.y + 0.5, cz * 4 + 2);
@@ -501,12 +705,33 @@ public final class Contamination {
 		return weights > 0 ? sum / weights : 0;
 	}
 
+	/**
+	 * What shallow water lets through of a nuclear or neutron weapon's radiation to someone beside or above it: all of it from a
+	 * puddle one block deep, less the deeper, nothing from four blocks (deeper water shields).
+	 */
+	private static double puddle(ServerLevel level, List<Patch> list, Vec3 pos, long now) {
+		if (list == null) return 0;
+		double sum = 0;
+		for (Patch p : list) {
+			double h = pos.y - p.y;
+			if (h < -24 || h > 64 || p.zeros == null && p.activated <= 0) continue;
+			int x = p.cx * 4 + 2, z = p.cz * 4 + 2, depth = 1;
+			if (!level.hasChunk(x >> 4, z >> 4)) continue;
+			while (depth < 4 && water(level, x, p.y - 1 - depth, z)) depth++;
+			if (depth >= 4) continue;
+			sum += (p.zeroAt(now) + p.activatedAt(now)) * (h <= 1.5 ? 1 : 1 / (1 + (h - 1.5) / 8)) * Math.pow(0.65, depth - 1);
+		}
+		return sum;
+	}
+
 	/** Dose rate of the water around a point, if the point is in water. */
 	public static double waterDose(ServerLevel level, Vec3 pos) {
 		Long2ObjectOpenHashMap<List<Patch>> cols = WATER.get(RadiationTracker.dimensionId(level));
-		if (cols == null || cols.isEmpty()) return 0;
 		BlockPos b = BlockPos.containing(pos);
 		if (!level.getFluidState(b).is(FluidTags.WATER)) return 0;
+		Patch mixed = mixed(level, b, true);
+		if (mixed != null) return mixed.radsAt(level.getGameTime());
+		if (cols == null || cols.isEmpty()) return 0;
 		List<Patch> list = cols.get(column(b.getX() >> SHIFT, b.getZ() >> SHIFT));
 		if (list == null) return 0;
 		long now = level.getGameTime();
@@ -530,9 +755,7 @@ public final class Contamination {
 			while (water(level, x, top, z) && top < s + 64) top++;
 			Patch w = patch(WATER, RadiationTracker.dimensionId(level), p.cx, p.cz, top);
 			long now = level.getGameTime();
-			w.addFallout(now, p.falloutAt(now), p.longShare);
-			if (p.lasting > 0) w.addLasting(now, p.lastingAt(now));
-			if (p.activated > 0) w.addActivated(now, p.activatedAt(now), p.activatedAt);
+			w.take(now, p, 1);
 			p.y = top;
 			version++;
 		} else {
@@ -550,10 +773,9 @@ public final class Contamination {
 	 */
 	public static float wash(ServerLevel level, BlockPos centre, double radius, float share, float runoff) {
 		Long2ObjectOpenHashMap<List<Patch>> cols = GROUND.get(RadiationTracker.dimensionId(level));
-		if (cols == null || cols.isEmpty()) return 0;
+		if (cols == null) cols = new Long2ObjectOpenHashMap<>();
 		long now = level.getGameTime();
-		float fallout = 0, lasting = 0, activated = 0, longPart = 0;
-		long activatedAt = 0;
+		Patch off = new Patch(0, 0, UNKNOWN);
 		int r = (int) Math.ceil(radius / 4) + 1;
 		int ccx = centre.getX() >> SHIFT, ccz = centre.getZ() >> SHIFT;
 		for (int cx = ccx - r; cx <= ccx + r; cx++) {
@@ -564,24 +786,25 @@ public final class Contamination {
 				if (list == null) continue;
 				for (Patch p : List.copyOf(list)) {
 					if (p.y == UNKNOWN) settle(level, p, cols);
-					if (p.y == UNKNOWN || !list.contains(p) || Math.abs(p.y - centre.getY()) > 2) continue;
-					float f = p.falloutAt(now) * share, l = p.lastingAt(now) * share;
-					fallout += f;
-					longPart += f * p.longShare;
-					lasting += l;
-					activated += p.activatedAt(now) * share;
-					activatedAt = Math.max(activatedAt, p.activatedAt);
+					if (p.y == UNKNOWN || !list.contains(p) || Math.abs(p.y - centre.getY()) > 2 && (cx != ccx || cz != ccz) && Math.abs(p.y - centre.getY()) > SLOPE
+							|| Math.abs(p.y - centre.getY()) > 2 && !matches(level, p, centre.getX(), centre.getY(), centre.getZ())) continue;
+					off.take(now, p, share);
 					p.scale(1 - share);
 				}
 			}
 		}
-		float removed = fallout + lasting + activated;
+		Patch puddle = level.getFluidState(centre).is(FluidTags.WATER) ? null : mixed(level, centre, false);
+		if (puddle != null) {
+			off.take(now, puddle, share);      // the wet half of a patch on the shore
+			puddle.scale(1 - share);
+		}
+		float removed = off.radsAt(now);
 		if (removed <= 0) return 0;
 		dirty = true;
 		if (runoff > 0) {
 			Patch water = nearestWater(level, centre, 16);
 			if (water != null) {
-				intoWater(level, water, fallout * runoff, fallout > 0 ? longPart / fallout : 0, lasting * runoff, activated * runoff, activatedAt);
+				water.take(now, off, runoff);
 			}
 		}
 		return removed;
@@ -649,12 +872,8 @@ public final class Contamination {
 				if (diff <= GONE) continue;
 				float moved = diff * share;
 				float keep = 1 - moved / Math.max(rads, 1e-9f);
-				float f = p.falloutAt(now), l = p.lastingAt(now), a = p.activatedAt(now);
-				float fm = f / rads * moved, lm = l / rads * moved, am = a / rads * moved;
+				n.take(now, p, moved / rads);
 				p.scale(keep);
-				if (fm > 0) n.addFallout(now, fm, p.longShare);
-				if (lm > 0) n.addLasting(now, lm);
-				if (am > 0) n.addActivated(now, am, p.activatedAt);
 				rads = p.radsAt(now);
 				dirty = true;
 			}

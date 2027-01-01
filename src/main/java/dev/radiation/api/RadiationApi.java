@@ -215,6 +215,24 @@ public final class RadiationApi {
 	}
 
 	/**
+	 * Ground zero of a nuclear detonation, in the ground and in water: {@code rads} (rad/s one metre above it) at {@code centre},
+	 * falling off with the square towards {@code radius}. It fades away within {@code clouds.groundZeroDays} of the
+	 * {@code warhead} (tactical, fission, thermonuclear, tsar, fusion), or is washed off sooner; several detonations add up.
+	 * Call {@link #settleGround} once the crater is dug. Since 1.19.0.
+	 */
+	public static void groundZero(ServerLevel level, Vec3 centre, String warhead, float rads, float radius) {
+		dev.radiation.world.Contamination.groundZero(level, centre, rads, radius, dev.radiation.world.Clouds.groundZeroLifetime(warhead));
+	}
+
+	/**
+	 * The land within {@code radius} has changed its shape (a crater, rubble): contamination that lay on the old surface comes
+	 * to lie on the new one. Since 1.19.0.
+	 */
+	public static void settleGround(ServerLevel level, Vec3 centre, float radius) {
+		dev.radiation.world.Contamination.resettle(level, centre.x, centre.z, radius);
+	}
+
+	/**
 	 * Every contaminated 4x4 patch of ground or water in the level with at least {@code least} rad/s: west/north corner,
 	 * height (Integer.MIN_VALUE while it has not been settled on unloaded land), dose rate, water or ground. Since 1.10.0.
 	 */

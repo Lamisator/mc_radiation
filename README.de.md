@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.18.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.19.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -350,6 +350,11 @@ und gelber Farbstoff.
 nach einem Minecraft-Tag verschwunden, im Wasser wie an Land. Wo sich mehrere Zündungen überschneiden, zählt die stärkste. Mit
 dem Sprüher bekommst du sie früher weg.
 
+**Auch der Ground Zero einer Atombombe steckt in Boden und Wasser** (seit 1.19.0, mit RedButton 1.15.0), Kraterboden, Wände und
+Trümmer eingeschlossen. Er ist so stark wie vorher und klingt genauso ab, je kleiner der Sprengkopf, desto früher; aber jetzt
+findet ihn die Sonde, und der Sprüher wäscht ihn ab. Mehrere Detonationen addieren sich. Tiefes Wasser schirmt ab, solange du
+daneben stehst; Pfützen bis drei Blöcke Tiefe tun das nur teilweise.
+
 **Messen.** Der Messer des Geigerzählers zeigt alles, was dich erreicht, den Boden eingeschlossen. Um den Boden
 selbst zu messen, **schleiche und mach mit dem Geigerzähler einen Rechtsklick auf den Boden (oder Wasser)** (seit 1.10.1):
 Er misst das 4x4-Feld, auf das du zeigst - seine Dosisleistung einen Meter über einer gleichmäßigen Fläche davon, aufgeteilt
@@ -662,6 +667,9 @@ Quelle, z. B. eine treibende Wolke. Die radioaktiven Wolken und der Fallout von 
 Quellen namens `nuke_...` (der Ground Zero von RedButton) von selbst eine Halbwertszeit und Lebensdauer, aus
 `clouds.groundZeroDays` für den Sprengkopf in ihrem Namen.
 
+Seit 1.19.0 legt `groundZero(level, centre, warhead, rads, radius)` den Ground Zero einer Detonation stattdessen in Boden und
+Wasser. Ruf `settleGround(level, centre, radius)` auf, sobald der Krater ausgehoben ist, damit er auf der neuen Oberfläche liegt.
+
 Seit 1.10.0 lässt `pulse(level, key, pos, radsAtOneMetre, radius, ticks)` etwas eine Weile strahlen, das kein Block ist (ein
 Gegenstand auf dem Boden, ein Behälter auf einem Wagen): Erneuere es alle paar Sekunden unter demselben Schlüssel, es
 erlischt von selbst. `contaminate(level, surface, rads)` fügt dem Feld bei `surface` (dem Luftblock über dem Boden oder dem
@@ -694,7 +702,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.18.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.19.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

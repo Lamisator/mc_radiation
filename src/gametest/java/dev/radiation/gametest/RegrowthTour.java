@@ -72,6 +72,7 @@ public class RegrowthTour implements FabricClientGameTest {
 				ServerLevel level = server.overworld();
 				String d = this.compare(before, this.blocks(level), null);
 				RadiationApi.removeSource("test_sand");
+				for (int h = 1; h <= 7; h++) level.setBlock(new BlockPos(-26, this.g + h, 8), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 				level.setBlock(built, Blocks.BRICKS.defaultBlockState(), Block.UPDATE_ALL);
 				return d;
 			});
@@ -99,6 +100,12 @@ public class RegrowthTour implements FabricClientGameTest {
 			String left = sp.getServer().computeOnServer(server -> this.compare(before, this.blocks(server.overworld()), built));
 			check("the garden is back as it was", left.equals("{}"), left);
 			check("what was built in the meantime stays", sp.getServer().computeOnServer(server -> server.overworld().getBlockState(built).is(Blocks.BRICKS)), "");
+			int floating = sp.getServer().computeOnServer(server -> {
+				int n = 0;
+				for (BlockPos p : BlockPos.betweenClosed(-30, this.g + 1, 4, -22, this.g + 12, 12)) if (!server.overworld().getBlockState(p).isAir()) n++;
+				return n;
+			});
+			check("the leaves of a tree felled in the meantime do not come back", floating == 0, floating + " blocks");
 			context.takeScreenshot("regrowth_back");
 			// and it holds: no leaves rot, no plants drop off
 			sp.getServer().runCommand("gamerule random_tick_speed 300");
@@ -187,6 +194,18 @@ public class RegrowthTour implements FabricClientGameTest {
 		return n.toString();
 	}
 
+	private void tree(ServerLevel level, int x, int y, int z) {
+		for (int h = 1; h <= 7; h++) level.setBlock(new BlockPos(x, y + h, z), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+		for (int r = 1; r <= 4; r++) {
+			for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int h = 6; h <= 8; h++) {
+				BlockPos p = new BlockPos(x + dx, y + h, z + dz);
+				if (Math.abs(dx) + Math.abs(dz) + Math.abs(h - 7) == r && Math.abs(dx) + Math.abs(dz) <= 4 && level.getBlockState(p).isAir()) {
+					level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, Math.min(7, r)), Block.UPDATE_ALL);
+				}
+			}
+		}
+	}
+
 	private int build(ServerLevel level) {
 		int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, 0, 0) - 1;
 		for (int x = 0; x < 16; x++) {
@@ -202,15 +221,8 @@ public class RegrowthTour implements FabricClientGameTest {
 			}
 		}
 		// a tree whose leaves would rot without their trunk, with vines hanging down one side
-		for (int h = 1; h <= 7; h++) level.setBlock(new BlockPos(8, y + h, 12), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
-		for (int r = 1; r <= 4; r++) {
-			for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int h = 6; h <= 8; h++) {
-				BlockPos p = new BlockPos(8 + dx, y + h, 12 + dz);
-				if (Math.abs(dx) + Math.abs(dz) + Math.abs(h - 7) == r && Math.abs(dx) + Math.abs(dz) <= 4 && level.getBlockState(p).isAir()) {
-					level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, Math.min(7, r)), Block.UPDATE_ALL);
-				}
-			}
-		}
+		this.tree(level, 8, y, 12);
+		this.tree(level, -26, y, 8);
 		BlockState vine = Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(Direction.EAST), true);
 		for (int h = 7; h >= 3; h--) level.setBlock(new BlockPos(3, y + h, 12), vine, Block.UPDATE_ALL);
 		// a wheat field
