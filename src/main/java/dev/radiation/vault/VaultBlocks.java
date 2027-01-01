@@ -59,8 +59,13 @@ public final class VaultBlocks {
 			.mapColor(MapColor.COLOR_YELLOW).strength(50.0F, 3600000.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
 			.pushReaction(PushReaction.IMMOVEABLE).noLootTable());
 	public static final Block VAULT_CONSOLE = block("vault_console", VaultConsoleBlock::new, steel().noOcclusion());
+	/** Needs Fission; put into the overseer's office of a vault with a reactor. */
+	public static final Block DESTRUCT_CONSOLE = block("reactor_destruct_console", DestructConsoleBlock::new, steel().noOcclusion());
 	public static final Block SLIDING_DOOR = block("vault_sliding_door", SlidingDoorBlock::new, steel().noOcclusion()
 			.pushReaction(PushReaction.POPPED).dynamicShape());
+	public static final Block ELEVATOR_DOOR = block("vault_elevator_door", ElevatorDoorBlock::new, steel().noOcclusion()
+			.pushReaction(PushReaction.POPPED).dynamicShape());
+	public static final Block ELEVATOR = block("vault_elevator", ElevatorBlock::new, steel());
 
 	// --- building blocks ---
 	public static final Block VAULT_WALL = block("vault_wall", Block::new, panel());
@@ -95,12 +100,15 @@ public final class VaultBlocks {
 	public static final Item VAULT_DOOR_ITEM = blockItem(VAULT_DOOR, Rarity.EPIC, "block.radiation.vault_door.desc");
 	public static final Item VAULT_CONSOLE_ITEM = blockItem(VAULT_CONSOLE, Rarity.UNCOMMON, "block.radiation.vault_console.desc");
 	public static final Item SLIDING_DOOR_ITEM = blockItem(SLIDING_DOOR, Rarity.COMMON, "block.radiation.vault_sliding_door.desc");
+	public static final Item ELEVATOR_DOOR_ITEM = blockItem(ELEVATOR_DOOR, Rarity.COMMON, "block.radiation.vault_elevator_door.desc");
+	public static final Item ELEVATOR_ITEM = blockItem(ELEVATOR, Rarity.COMMON, "block.radiation.vault_elevator.desc");
 	public static final Item ALARM_LIGHT_ITEM = blockItem(ALARM_LIGHT, Rarity.COMMON, "block.radiation.vault_alarm_light.desc");
 	static {
 		for (Block b : List.of(VAULT_WALL, VAULT_WALL_STRIPE, VAULT_WALL_PIPES, VAULT_FLOOR, VAULT_GRATE, VAULT_HAZARD, VAULT_DOOR_FRAME,
 				VAULT_LIGHT_PANEL, NEON_BLUE, NEON_YELLOW, NEON_WHITE)) {
 			blockItem(b, Rarity.COMMON, null);
 		}
+		blockItem(DESTRUCT_CONSOLE, Rarity.EPIC, "block.radiation.reactor_destruct_console.desc");
 		blockItem(VAULT_BUILDER, Rarity.EPIC, "block.radiation.vault_builder.desc");
 	}
 
@@ -108,12 +116,19 @@ public final class VaultBlocks {
 	public static final BlockEntityType<VaultDoorBlockEntity> VAULT_DOOR_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
 			RadiationMod.id("vault_door"), FabricBlockEntityTypeBuilder.create(VaultDoorBlockEntity::new, VAULT_DOOR).build());
 	public static final BlockEntityType<SlidingDoorBlockEntity> SLIDING_DOOR_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
-			RadiationMod.id("vault_sliding_door"), FabricBlockEntityTypeBuilder.create(SlidingDoorBlockEntity::new, SLIDING_DOOR).build());
+			RadiationMod.id("vault_sliding_door"), FabricBlockEntityTypeBuilder.create(SlidingDoorBlockEntity::new, SLIDING_DOOR, ELEVATOR_DOOR).build());
 
 	public static final BlockEntityType<VaultAlarmLightBlockEntity> ALARM_LIGHT_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
 			RadiationMod.id("vault_alarm_light"), FabricBlockEntityTypeBuilder.create(VaultAlarmLightBlockEntity::new, ALARM_LIGHT).build());
 
+	public static final BlockEntityType<DestructConsoleBlockEntity> DESTRUCT_CONSOLE_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+			RadiationMod.id("reactor_destruct_console"), FabricBlockEntityTypeBuilder.create(DestructConsoleBlockEntity::new, DESTRUCT_CONSOLE).build());
+
+	public static final BlockEntityType<ElevatorBlockEntity> ELEVATOR_ENTITY = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+			RadiationMod.id("vault_elevator"), FabricBlockEntityTypeBuilder.create(ElevatorBlockEntity::new, ELEVATOR).build());
+
 	public static void init() {
+		SelfDestruct.init();
 	}
 
 	public static void addToTab(CreativeModeTab.Output output) {

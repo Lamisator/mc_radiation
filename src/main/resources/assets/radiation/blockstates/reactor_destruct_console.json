@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radiation:block/reactor_destruct_console"
+    },
+    "facing=east": {
+      "model": "radiation:block/reactor_destruct_console",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radiation:block/reactor_destruct_console",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radiation:block/reactor_destruct_console",
+      "y": 270
+    }
+  }
+}

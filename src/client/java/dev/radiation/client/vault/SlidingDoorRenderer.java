@@ -27,6 +27,7 @@ import org.jspecify.annotations.Nullable;
 public class SlidingDoorRenderer implements BlockEntityRenderer<SlidingDoorBlockEntity, SlidingDoorRenderer.State> {
 	private static final Identifier TEXTURE = RadiationMod.id("textures/entity/vault_sliding_door.png");
 	private static final RenderType RENDER_TYPE = RenderTypes.entityCutout(TEXTURE);
+	private static final RenderType ELEVATOR_TYPE = RenderTypes.entityCutout(RadiationMod.id("textures/entity/vault_elevator_door.png"));
 	/** How far the panel rises; a little short of two blocks so it never pokes out of a 2-block lintel. */
 	private static final float LIFT = 1.97F;
 	private static final float T = 2.0F / 16.0F;
@@ -34,6 +35,7 @@ public class SlidingDoorRenderer implements BlockEntityRenderer<SlidingDoorBlock
 	public static class State extends BlockEntityRenderState {
 		Direction facing = Direction.NORTH;
 		float openness;
+		boolean elevator;
 		int light;
 	}
 
@@ -50,6 +52,7 @@ public class SlidingDoorRenderer implements BlockEntityRenderer<SlidingDoorBlock
 			ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
 		BlockEntityRenderer.super.extractRenderState(door, state, partialTicks, cameraPosition, breakProgress);
 		state.facing = door.getBlockState().getValue(SlidingDoorBlock.FACING);
+		state.elevator = door.getBlockState().is(dev.radiation.vault.VaultBlocks.ELEVATOR_DOOR);
 		state.openness = door.openness(partialTicks);
 		Level level = door.getLevel();
 		if (level != null) {
@@ -69,7 +72,7 @@ public class SlidingDoorRenderer implements BlockEntityRenderer<SlidingDoorBlock
 		poseStack.translate(0.5, state.openness * LIFT, 0.5);
 		poseStack.rotate(Axis.YP.rotationDegrees(-state.facing.toYRot()));
 		int light = state.light;
-		collector.submitCustomGeometry(poseStack, RENDER_TYPE, (pose, buffer) -> box(pose, buffer, light));
+		collector.submitCustomGeometry(poseStack, state.elevator ? ELEVATOR_TYPE : RENDER_TYPE, (pose, buffer) -> box(pose, buffer, light));
 		poseStack.popPose();
 	}
 

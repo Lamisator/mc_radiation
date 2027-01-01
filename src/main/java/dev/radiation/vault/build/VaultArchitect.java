@@ -34,6 +34,8 @@ import java.util.function.ToIntFunction;
  */
 final class VaultArchitect {
 	private static final String CONDUIT = "wall_passthrough[axis=y,cable=power_cable,clad=true]";
+	/** Distance of the spiral staircase's middle from the builder. */
+	private static final int SHAFT = 5;
 	static final String MAIN_CABLE = "lv_underground_cable";
 
 	final Blueprint b;
@@ -138,7 +140,7 @@ final class VaultArchitect {
 		this.b.wire(f, u, y, v, "wall_cable[facing=" + facing + "]");
 	}
 
-	/** A lamp on Gridworks power, or one that always shines without the mod. */
+	/** A lamp on the vault's grid. Only without Gridworks, when there is no grid at all, is it one that always shines. */
 	void lamp(Frame f, int u, int y, int v, String facing) {
 		if (this.b.grid) {
 			this.b.wire(f, u, y, v, "light_panel[facing=" + facing + "]");
@@ -155,6 +157,11 @@ final class VaultArchitect {
 		for (int y = 2; y < height; y++) {
 			this.cable(f, 0, y, v, "{in}");
 		}
+	}
+
+	/** A cable along u through a wall, which looks like the wall. It is there before the wall cables that hold on to it. */
+	private void through(Frame f, int u, int y, int v) {
+		this.b.wire(f, u, y, v, CONDUIT.replace("axis=y", "axis={ux}"), Blueprint.FITTING, this.cladding("vault_wall"));
 	}
 
 	/** Ceiling cable from u0 to u1 along a line of the same v. */
@@ -193,6 +200,7 @@ final class VaultArchitect {
 		}
 		if (this.plan.spiral()) {
 			this.spiral(top);
+			this.elevator(m, top);
 		} else if (depth > 0) {
 			this.tunnel(top);
 			this.b.room(m, 2 + depth, 0, -1, 2 + depth, 3, 1, Style.TUNNEL);
@@ -222,6 +230,9 @@ final class VaultArchitect {
 				door.configure(this.plan.number(), false);
 			}
 		});
+		if (depth > 0) {
+			this.entranceCables(m, top);
+		}
 		this.b.put(m, zd - 3, 0, 3, "radiation:vault_console[facing={l}]");
 		for (int x : new int[]{-4, 4}) {
 			this.b.put(m, zd - 1, 4, x, "radiation:vault_alarm_light[facing={out}]");
@@ -238,6 +249,39 @@ final class VaultArchitect {
 		}
 	}
 
+	/**
+	 * Two cables from the vault's main cable up to the surface, in the concrete behind the walls of the way down: a lamp
+	 * connects to a cable right behind the block it is mounted on.
+	 */
+	private void entranceCables(Frame m, Frame top) {
+		int from = this.plan.doorZ() - 4;
+		int depth = this.plan.depth();
+		int side = this.plan.spiral() ? 5 : 3;
+		int z = this.plan.spiral() ? SHAFT : 2 + depth;
+		for (int s : new int[]{-1, 1}) {
+			for (int x = 1; x <= side; x++) {
+				this.b.wire(m, from, -2, s * x, "power_cable");
+			}
+			for (int i = from - 1; i >= z; i--) {
+				this.b.wire(m, i, -2, s * side, "power_cable");
+			}
+			if (this.plan.spiral()) {
+				for (int y = -1; y <= depth - 2; y++) {
+					this.b.wire(m, z, y, s * side, "power_cable");
+				}
+			} else {
+				for (int y = -1; y <= 2; y++) {
+					this.b.wire(m, z, y, s * side, "power_cable");
+				}
+				// along the slope, as far as the topmost lamp
+				for (int i = depth - 1; i >= 2; i--) {
+					this.b.wire(top, 2 + i, 1 - i, s * side, "power_cable");
+					this.b.wire(top, 2 + i, 2 - i, s * side, "power_cable");
+				}
+			}
+		}
+	}
+
 	/** Straight stairs, one step per block. */
 	private void tunnel(Frame top) {
 		for (int i = 0; i < this.plan.depth(); i++) {
@@ -246,8 +290,8 @@ final class VaultArchitect {
 				this.b.put(top, 2 + i, -1 - i, x, "minecraft:light_gray_concrete_stairs[facing={out}]");
 			}
 			if (i % 5 == 2) {
-				this.b.put(top, 2 + i, 2 - i, -1, "radiation:vault_light_panel[facing={r}]");
-				this.b.put(top, 2 + i, 2 - i, 1, "radiation:vault_light_panel[facing={l}]");
+				this.lamp(top, 2 + i, 2 - i, -1, "{r}");
+				this.lamp(top, 2 + i, 2 - i, 1, "{l}");
 			}
 		}
 	}
@@ -259,7 +303,7 @@ final class VaultArchitect {
 	 */
 	private void spiral(Frame top) {
 		int depth = this.plan.depth();
-		int middle = 5;
+		int middle = SHAFT;
 		double landing = Math.toRadians(50);
 		int turns = 1;
 		while (depth * 2 * Math.PI / ((turns + 0.5) * 2 * Math.PI - 2 * landing) > 6.5) {
@@ -296,14 +340,58 @@ final class VaultArchitect {
 		}
 		// the landing ends here, over the first turn
 		this.b.put(top, middle - 2, 0, -2, "minecraft:iron_bars");
-		for (int quarter = 1; quarter * Math.PI / 2 < total - landing; quarter++) {
-			int y = (int) Math.ceil(-(quarter * Math.PI / 2 - landing) / (total - 2 * landing) * depth) + 2;
-			int dz = new int[]{-3, 0, 3, 0}[quarter % 4];
-			int x = new int[]{0, 3, 0, -3}[quarter % 4];
-			if (!steps.contains(top.at(middle + dz, y, x))) {
-				this.b.put(top, middle + dz, y, x, "radiation:vault_light_panel[facing=" + new String[]{"{in}", "{l}", "{out}", "{r}"}[quarter % 4] + "]");
+		// lamps right and left, where the cables run, two for every half turn: one over the steps and one halfway to the next
+		for (int half = 0; (half + 0.5) * Math.PI < total - landing; half++) {
+			int x = half % 2 == 0 ? 3 : -3;
+			int at = (int) Math.ceil(-((half + 0.5) * Math.PI - landing) / (total - 2 * landing) * depth);
+			for (int y : new int[]{at + 2, at - 2}) {
+				if (y <= -2 && y > -depth && !steps.contains(top.at(middle, y, x))) {
+					this.lamp(top, middle, y, x, x > 0 ? "{l}" : "{r}");
+				}
 			}
 		}
+	}
+
+	/**
+	 * The elevator, in a shaft on the right of the staircase: from beside the builder down to a lobby next to the chamber
+	 * before the door. Its machine is part of the floor and hangs on the main cable, like the lamps in the shaft.
+	 */
+	private void elevator(Frame m, Frame top) {
+		int depth = this.plan.depth();
+		// the way from the stairs to the door, on the surface
+		for (int x = 3; x <= 9; x++) {
+			for (int z = 0; z <= 1; z++) {
+				for (int y = 0; y <= 3; y++) {
+					this.b.open(top.at(z, y, x));
+				}
+				this.b.solid(top.at(z, -1, x), z == 1 ? VaultBlocks.VAULT_HAZARD : VaultBlocks.VAULT_FLOOR);
+			}
+		}
+		this.b.room(top, 3, -depth, 7, 5, 3, 9, Style.TUNNEL);
+		this.b.room(m, 7, 0, 7, 11, 2, 9, Style.PLAIN);
+		this.b.room(m, 10, 0, 5, 11, 1, 6, Style.PLAIN);
+		for (Frame f : new Frame[]{top, m}) {
+			int z = f == top ? 2 : 6;
+			this.b.room(f, z, 0, 7, z, 1, 9, Style.PLAIN);
+			for (int x = 7; x <= 9; x++) {
+				this.b.put(f, z, 0, x, "radiation:vault_elevator_door[facing={in},half=lower]");
+				this.b.put(f, z, 1, x, "radiation:vault_elevator_door[facing={in},half=upper]");
+			}
+		}
+		this.b.last(m, 4, -1, 8, "radiation:vault_elevator[facing={in}]", null);
+		for (int x = 6; x <= 8; x++) {
+			this.b.wire(m, SHAFT, -2, x, "power_cable");
+		}
+		this.b.wire(m, 4, -2, 8, "power_cable");
+		// lamps on the left wall: the staircase's cable runs right behind it
+		for (int y = 3; y <= depth - 2; y += 6) {
+			this.lamp(m, SHAFT, y, 7, "{r}");
+		}
+		for (int y = -1; y <= 1; y++) {
+			this.b.wire(m, 8, y, 5, "power_cable");
+		}
+		this.lamp(m, 8, 1, 7, "{r}");
+		this.sign(m, 12, 1, 4, "{l}", Component.translatable("vault.radiation.sign.elevator"));
 	}
 
 	private void gearRoom() {
@@ -372,7 +460,7 @@ final class VaultArchitect {
 
 	/**
 	 * Two flights of four steps between one floor and the next, side by side, with a landing halfway: down on the right,
-	 * back on the left. It starts behind the corridors. Its lamps need no power: this is the way out.
+	 * back on the left. It starts behind the corridors. Its lamps hang on the vault's wiring.
 	 */
 	private void stairwell() {
 		int ze = this.plan.corridorEndZ();
@@ -383,7 +471,13 @@ final class VaultArchitect {
 			this.slidingDoor(m, ze, 0);
 			this.slidingDoor(m, ze, 1);
 			this.b.room(m, ze + 1, 0, -2, ze + 2, 3, 2, Style.PLAIN);
-			this.b.put(m, ze + 1, 3, 0, "radiation:vault_light_panel[facing=down]");
+			this.lamp(m, ze + 1, 3, 0, "down");
+			// the floor's ceiling cable comes through the wall
+			int from = floor == this.plan.usedFloors() ? -2 : -1;
+			this.through(m, ze, 3, from);
+			for (int x = from; x <= -1; x++) {
+				this.cable(m, ze + 1, 3, x, "{in}");
+			}
 			this.sign(m, ze + 1, 1, -1, "{in}", floor == this.plan.usedFloors() ? Component.translatable(Room.REACTOR.key())
 					: Component.translatable("vault.radiation.sign.floor", floor + 1));
 			if (floor == levels - 1) {
@@ -398,7 +492,15 @@ final class VaultArchitect {
 				}
 			}
 			this.b.room(m, ze + 7, -4, -2, ze + 8, -1, 2, Style.PLAIN);
-			this.b.put(m, ze + 8, -1, 0, "radiation:vault_light_panel[facing=down]");
+			// the landing's: under the floor, then in the wall between the flights
+			for (int z = ze; z <= ze + 3; z++) {
+				this.b.wire(m, z, -2, 0, "power_cable");
+			}
+			for (int z = ze + 4; z <= ze + 6; z++) {
+				this.through(m, z, -2, 0);
+			}
+			this.cable(m, ze + 7, -2, 0, "{in}");
+			this.lamp(m, ze + 7, -1, 0, "down");
 		}
 	}
 
@@ -488,6 +590,16 @@ final class VaultArchitect {
 		if (this.furnished()) {
 			VaultFurniture.overseer(this.b, f, 5);
 		}
+		this.destructConsole(f);
+	}
+
+	/** On the overseer's desk, if there is a reactor to ruin: the console that does it. */
+	private void destructConsole(Frame office) {
+		if (this.plan.reactor()) {
+			CompoundTag tag = new CompoundTag();
+			tag.putLong("reactor", VaultReactor.controller(this.plan, this.floor(this.plan.usedFloors())).asLong());
+			this.b.put(office, 3, this.furnished() ? 1 : 0, 2, "radiation:reactor_destruct_console[facing={in}]", this.data(tag));
+		}
 	}
 
 	// ------------------------------------------------------------------ corridor and rooms
@@ -552,6 +664,9 @@ final class VaultArchitect {
 			default -> {
 				if (this.furnished()) {
 					VaultFurniture.furnish(this.b, f, r);
+				}
+				if (r == Room.OVERSEER) {
+					this.destructConsole(f);
 				}
 			}
 		}

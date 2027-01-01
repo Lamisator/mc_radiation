@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.20.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.21.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -72,7 +72,7 @@ Version 1.2.0 bringt alles, was du für einen Atombunker im Stil von Fallout bra
 | **Bunkertor** | Das große Zahnradtor für eine runde 5×5-Öffnung. Setz es in die Mitte der Öffnung, mit der Vorderseite nach außen. Es schließt auf beiden Seiten bündig mit der Wand ab, in einem Stahlkragen, der die Öffnung um das Zahnrad herum füllt. Ein **Schraubarm** dahinter fährt aus, schraubt sich ins Zahnrad, zieht es in den Bunker zurück und lässt los; dann rollt das Zahnrad zur Seite. Beim Schließen läuft alles umgekehrt. Die ganze Zeit über tönt ein Alarmhorn. Es ist explosionsfest. |
 | **Bunkertor-Konsole** | Ein Sockel mit einem großen Knopf: öffnet oder schließt das nächste Bunkertor im Umkreis von 16 Blöcken. Ein Bunkertor schaltet auch bei einem Redstone-Impuls um. |
 | **Bunker-Alarmleuchte** | Eine drehende orange Warnleuchte. Sie dreht sich und leuchtet, während sich ein Bunkertor im Umkreis von 16 Blöcken öffnet oder schließt. Lässt sich an jeder Wand, auf dem Boden oder an der Decke anbringen. |
-| **Bunker-Schiebetür** | Eine zwei Blöcke hohe Stahltür, die nach oben in die Wand darüber gleitet. Türen, die nebeneinander in derselben Wand stehen, öffnen sich gemeinsam, so kannst du breitere Durchgänge bauen. Öffnet per Hand oder Redstone. |
+| **Bunker-Schiebetür** | Eine zwei Blöcke hohe Stahltür, die nach oben in die Wand darüber gleitet. Türen, die nebeneinander in derselben Wand stehen, öffnen sich gemeinsam, so kannst du breitere Durchgänge bauen. Seit 1.21.0 **öffnet sie von selbst**, wenn du auf sie zugehst, und schließt hinter dir; wer nur an der Wand entlang vorbeigeht, lässt sie zu. Von Hand und per Redstone geht es weiterhin: Von Hand geschlossen bleibt sie zu, bis du weg bist. Schleichen + Benutzen mit leeren Händen schaltet die Automatik ab. |
 | **Bunker-Wandplatte**, **Gestreifte Bunker-Wandplatte**, **Bunker-Rohrplatte** | Genietete Stahlwände: schlicht, mit dem blau-gelben Streifen und mit Rohren. |
 | **Bunker-Bodenplatte**, **Bunker-Bodengitter** | Riffelblech und durchsichtiges Gitter. |
 | **Warnstreifen**, **Bunkertor-Rahmen** | Gelb-schwarze Warnstreifen; schwere Rahmenblöcke für die Toröffnung. |
@@ -88,7 +88,9 @@ Version 1.2.0 bringt alles, was du für einen Atombunker im Stil von Fallout bra
 
 **Platz, den das Tor braucht.** Das Tor ist 5 Blöcke breit. Dahinter (im Bunker) muss der Raum frei bleiben: **7 Blöcke tief** für den Schraubarm, **4 Blöcke über der Mitte des Tors** für die Deckenhalterung des Arms und **8 Blöcke zur Seite**, zu der das Tor rollt. Die Ecken des 5×5-Quadrats bleiben massiv; nimm dort Bunkertor-Rahmen.
 
-**Nummer und Rollrichtung.** Schleiche und benutze das Tor, um die aufgemalte Nummer (0 bis 999) einzustellen und zu wählen, zu welcher Seite es rollt. Das können nur Operatoren und Spieler im Kreativ-Modus.
+**Nummer und Rollrichtung.** Schleiche und benutze das Tor, um die aufgemalte Nummer (0 bis 999) einzustellen und zu wählen, zu welcher Seite es rollt. Das können nur Operatoren und alle im Kreativ-Modus.
+
+**Öffnen von selbst** (seit 1.21.0). Das Tor öffnet, wenn jemand von außen auf etwa fünf oder von innen auf drei Blöcke herankommt, und schließt wieder, wenn niemand mehr in der Nähe ist. Solange es draußen gefährlich strahlt (0,5 rad/s), öffnet es von selbst nicht für jemanden drinnen, nur für alle, die hineinwollen; am Pult geht es weiterhin auf. Halte dich vor einem Atomschlag davon fern, schalte die Automatik ab oder verriegle das Tor. Am Pult, per Redstone oder Computer geöffnet bleibt es offen; dort geschlossen bleibt es zu, bis alle weg sind. Ein von den Computern verriegeltes Tor bleibt zu. Im selben Einstellungsmenü schaltest du die Automatik ab.
 
 ![Die Nummer des Tors einstellen](docs/img/vault_door_settings.jpg)
 
@@ -113,7 +115,7 @@ Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden eine
 - **Möbel und Vorräte** kannst du weglassen.
 - **Abschirmung:** innen Bunkerplatten, außen eine geschlossene Hülle aus zwei Lagen Schwerbeton (vor 1.16.0 eine). Sie hält Strahlung, Druckwellen, Wasser und Lava ab, siehe unten.
 
-**Verkabelung.** Mit [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 ist der Bunker fertig verkabelt. Unter dem Boden läuft ein 100-A-Kabel durch den ganzen Bunker; im Gang siehst du es durch das Gitter. Jeder Raum hat neben der Tür seine eigene 10-A-Sicherung, die auch als Lichtschalter dient, und von dort Wandkabel zu den Lampen. Im **Generatorraum** laufen zwei Lavageneratoren (4 kW) über abgedichteten Lavabecken ohne Brennstoff, und zwei halb geladene Netz-Batteriespeicher überbrücken Ausfälle. Für Notfälle steht ein Generator hinter einer offenen Sicherung bereit. Alles läuft über einen Stromzähler und eine 63-A-Hauptsicherung, und ein Leitwarten-Display zeigt den Zustand. Ohne diesen Raum bleiben die Lampen dunkel, bis du 230 V an das Kabel unter dem Boden anschließt. Ohne Gridworks bekommt der Bunker Lampen, die keinen Strom brauchen.
+**Verkabelung.** Mit [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 ist der Bunker fertig verkabelt. Unter dem Boden läuft ein 100-A-Kabel durch den ganzen Bunker; im Gang siehst du es durch das Gitter. Jeder Raum hat neben der Tür seine eigene 10-A-Sicherung, die auch als Lichtschalter dient, und von dort Wandkabel zu den Lampen. Im **Generatorraum** laufen zwei Lavageneratoren (4 kW) über abgedichteten Lavabecken ohne Brennstoff, und zwei halb geladene Netz-Batteriespeicher überbrücken Ausfälle. Für Notfälle steht ein Generator hinter einer offenen Sicherung bereit. Alles läuft über einen Stromzähler und eine 63-A-Hauptsicherung, und ein Leitwarten-Display zeigt den Zustand. Ohne diesen Raum bleiben die Lampen dunkel, bis du 230 V an das Kabel unter dem Boden anschließt. Seit 1.21.0 hängen auch die Lampen im Eingang und in den Treppenhäusern am Bunkernetz: Ohne Strom ist der ganze Bunker dunkel. Vorher gebaute Bunker behalten dort ihre alten Paneele, die keinen brauchen. Nur ohne Gridworks, wenn es gar kein Netz gibt, bekommt der Bunker Lampen ohne Strombedarf.
 
 ![Der Generatorraum: Batteriespeicher, Notgenerator und die Sammelschiene unter der Decke](docs/img/vault_builder_power.jpg)
 
@@ -131,7 +133,29 @@ Nach einer Schnellabschaltung (SCRAM) setzt du ihn an der Konsole oder am Termin
 
 ![Die Reaktorhalle](docs/img/vault_builder_reactor.jpg)
 
+**Reaktor-Selbstzerstörung** (seit 1.21.0). In einem Bunker mit Reaktor steht auf dem Schreibtisch im Aufseherbüro ein Pult mit rotem Knopf. Nur Operatoren können es benutzen. Rechtsklick, auswählen, Klappe auf, auslösen:
+
+| | Was passiert |
+| --- | --- |
+| **Kernschmelze** | Das Kühlwasser läuft ab, und die Schutzabschaltung ist überbrückt. Etwa eine halbe Minute später schmilzt der Brennstoff zu Corium. Das Gebäude bleibt ganz. |
+| **Explosion** | Der Reaktor wird sofort prompt-kritisch. Das Containment des Bunkers hält: Der Kern ist weg, die Räume darüber nicht. |
+| **Beides** | Erst heizt sich der Brennstoff auf, dann explodiert der Reaktor. |
+
+- **Containment:** Bei einer Explosion wählst du, ob es zu bleibt oder **aufgesprengt** wird. Aufgesprengt fliegt alles über dem Kern bis zur Oberfläche weg, Fallout verteilt sich über das Land, und im Bunker kannst du nicht mehr bleiben, auch nicht im Aufseherbüro.
+- **Countdown:** sofort oder bis zu fünf Minuten, mit Alarm und einer Warnung an alle in der Nähe. **Abbrechen** geht, bis der erste Brennstoff schmilzt; der Reaktor schaltet sich dann mit frischem Wasser ab. Ein Neustart des Servers bricht ebenfalls ab.
+- Das Pult gibt es auch im Kreativ-Inventar. Von Hand gesetzt, etwa in einem älteren Bunker, nimmt es den nächsten laufenden Reaktor im Umkreis von 96 Blöcken. Außerhalb eines Bunkers hängt es vom Beton ab, ob eine Explosion wirklich drinnen bleibt.
+
+![Das Pult: was passieren soll, der Countdown und der Auslöser unter seiner Klappe](docs/img/vault_destruct.jpg)
+
 ![Die Wendeltreppe von oben, unten die Pfütze](docs/img/vault_builder_spiral.jpg)
+
+**Aufzug** (seit 1.21.0). Zur Wendeltreppe gehört ein Aufzug in einem eigenen Schacht rechts daneben: von der Oberfläche hinunter in einen Vorraum neben der Kammer vor dem Bunkertor. Geh auf seine Tür zu oder benutze sie, und die Kabine kommt. Steig ein und warte zwei Sekunden: Sie bringt dich mit 8 Blöcken pro Sekunde ans andere Ende. Die Türen öffnen nur, wenn die Kabine da ist. Der Aufzug läuft mit den 230 V des Bunkers (3 kW während der Fahrt); ohne Strom sinkt die Kabine sanft nach unten und lässt dich aussteigen, und die Treppe gibt es ja auch noch.
+
+So baust du selbst einen: ein Schacht von 3×3 Blöcken, der **Bunkeraufzug** in die Mitte des Bodens und an jedem Halt **Bunker-Aufzugtüren** in die Wand, bis zu drei nebeneinander und mit zwei Blöcken Wand darüber. Die Kabine ist vorn und hinten offen, in der Richtung, in die die Maschine zeigt. Bei mehr als zwei Halten fährt sie von einem zum nächsten und am Ende zurück.
+
+![Der Aufzug neben der Treppe, von außen](docs/img/vault_elevator.jpg)
+
+![Der Vorraum unten, aus der Kabine gesehen](docs/img/vault_elevator_lobby.jpg)
 
 **Funkstudio** (seit 1.17.0, mit [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 und Gridworks). Drei Stationen, jede mit eigenem Mast an der Oberfläche: Kurzwelle von 80 bis 10 m mit rund 800 W an einem endgespeisten Draht, 2 m und 70 cm mit rund 200 W an einer Collinear und ein UKW-Rundfunksender mit Discone. Alles ist abgestimmt und mit Strom versorgt; das Rufzeichen ist V und die Nummer des Bunkers, der Sender heißt VAULT 76 RADIO.
 
@@ -182,6 +206,8 @@ Auf jedem Terminal läuft das Programm `vault` (auf Englisch). Du bedienst es mi
 | Bunkertor-Konsole | Steinknopf oben, Glasscheibe / Redstone / Glasscheibe, 3 Eisenbarren |
 | Bunker-Alarmleuchte | Glowstonestaub, orange gefärbte Glasscheibe / Redstone / orange gefärbte Glasscheibe, Eisenbarren |
 | Bunker-Schiebetür ×2 | 5 Eisenbarren und ein Kolben (Eisen, Eisen / Kolben, Eisen / Eisen, Eisen) |
+| Bunkeraufzug | Eisenkette, Eisenblock, Eisenkette / Kolben, Redstoneblock, Kolben / 3 Eisenblöcke |
+| Bunker-Aufzugtür | Bunker-Schiebetür und Redstonestaub |
 | Bunker-Wandplatte ×8 | 8 glatter Stein um einen Eisenbarren |
 | Gestreifte Bunker-Wandplatte ×2 | 2 Wandplatten, gelber Farbstoff, blauer Farbstoff |
 | Bunker-Rohrplatte | Wandplatte und ein Kupferbarren |
@@ -709,7 +735,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.20.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.21.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

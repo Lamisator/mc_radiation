@@ -2,6 +2,7 @@ package dev.radiation.vault;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
@@ -28,7 +29,9 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -39,27 +42,31 @@ import java.util.List;
 
 /**
  * A two-block-tall steel door that slides straight up into the wall above it. Doors standing side by side in the
- * same wall open and close together, so they can be combined into wider doorways.
+ * same wall open and close together, so they can be combined into wider doorways. They open for whoever walks up to
+ * them and close behind them, unless that is turned off (sneak-use with empty hands).
  */
 public class SlidingDoorBlock extends BaseEntityBlock {
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 	public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 	public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
 	public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
+	public static final BooleanProperty AUTO = BooleanProperty.create("auto");
 	private static final VoxelShape PANEL_Z = Block.box(0, 0, 6, 16, 16, 10);
 	private static final VoxelShape PANEL_X = Block.box(6, 0, 0, 10, 16, 16);
 	private static final int MAX_GROUP = 4;
+	/** How far before a door one is on the way to it, and how close one cannot be meaning anything else, in blocks. */
+	private static final double NEAR = 2.5, TOUCH = 0.6;
 
 	public SlidingDoorBlock(Properties properties) {
 		super(properties);
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(HALF, DoubleBlockHalf.LOWER)
-				.setValue(OPEN, false).setValue(POWERED, false));
+				.setValue(OPEN, false).setValue(POWERED, false).setValue(AUTO, true));
 	}
 
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, HALF, OPEN, POWERED);
+		builder.add(FACING, HALF, OPEN, POWERED, AUTO);
 	}
 
 	@Override
@@ -127,7 +134,26 @@ public class SlidingDoorBlock extends BaseEntityBlock {
 	@Override
 	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
 		if (!level.isClientSide()) {
-			setGroupOpen(level, lower(pos, state), !state.getValue(OPEN));
+			BlockPos lower = lower(pos, state);
+			if (player.isShiftKeyDown()) {
+				boolean auto = !state.getValue(AUTO);
+				for (BlockPos p : this.group(level, lower)) {
+					for (BlockPos half : new BlockPos[]{p, p.above()}) {
+						BlockState s = level.getBlockState(half);
+						if (s.is(this)) {
+							level.setBlock(half, s.setValue(AUTO, auto), Block.UPDATE_CLIENTS);
+						}
+					}
+				}
+				player.sendOverlayMessage(Component.translatable(auto ? "block.radiation.vault_sliding_door.auto" : "block.radiation.vault_sliding_door.manual"));
+			} else {
+				boolean open = !state.getValue(OPEN);
+				this.setGroupOpen(level, lower, open);
+				// who shuts it by hand wants it shut, although still standing there
+				if (level.getBlockEntity(this.leader(level, lower)) instanceof SlidingDoorBlockEntity door) {
+					door.held = !open;
+				}
+			}
 		}
 		return InteractionResult.SUCCESS;
 	}
@@ -155,12 +181,9 @@ public class SlidingDoorBlock extends BaseEntityBlock {
 		return state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
 	}
 
-	/** Opens or closes this door and every sliding door standing next to it in the same wall. */
-	private void setGroupOpen(Level level, BlockPos lower, boolean open) {
+	/** This door and those standing next to it in the same wall. */
+	private List<BlockPos> group(Level level, BlockPos lower) {
 		BlockState origin = level.getBlockState(lower);
-		if (!origin.is(this)) {
-			return;
-		}
 		Direction facing = origin.getValue(FACING);
 		List<BlockPos> group = new ArrayList<>();
 		group.add(lower);
@@ -174,6 +197,67 @@ public class SlidingDoorBlock extends BaseEntityBlock {
 				group.add(p);
 			}
 		}
+		return group;
+	}
+
+	/** Of the doors of a group the one that watches for players. */
+	private BlockPos leader(Level level, BlockPos lower) {
+		return this.group(level, lower).stream().min(BlockPos::compareTo).orElse(lower);
+	}
+
+	/** Looks out for players, every other tick. */
+	static void watch(Level level, BlockPos pos, BlockState state, SlidingDoorBlockEntity door) {
+		if ((level.getGameTime() + pos.asLong()) % 2 != 0 || !state.getValue(AUTO) || !(state.getBlock() instanceof SlidingDoorBlock block)) {
+			return;
+		}
+		boolean alongZ = state.getValue(FACING).getAxis() == Direction.Axis.Z;
+		BlockState before = level.getBlockState(alongZ ? pos.west() : pos.north());
+		if (before.is(block) && before.getValue(HALF) == DoubleBlockHalf.LOWER && before.getValue(FACING).getAxis() == state.getValue(FACING).getAxis()) {
+			return;      // not the first of its group
+		}
+		boolean close = false;
+		boolean coming = false;
+		List<BlockPos> group = null;
+		for (Player p : level.players()) {
+			if (p.isSpectator() || !p.isAlive() || p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5) > 14 * 14) {
+				continue;
+			}
+			if (group == null) {
+				group = block.group(level, pos);
+			}
+			for (BlockPos g : group) {
+				AABB door1 = new AABB(g).expandTowards(0, 1, 0);
+				if (p.getBoundingBox().intersects(door1.inflate(alongZ ? 0.5 : NEAR, 0.5, alongZ ? NEAR : 0.5))) {
+					close = true;
+					// who only passes by along the wall does not open it
+					double dx = g.getX() + 0.5 - p.getX(), dz = g.getZ() + 0.5 - p.getZ();
+					Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
+					coming |= p.getBoundingBox().intersects(door1.inflate(alongZ ? 0 : TOUCH, 0, alongZ ? TOUCH : 0))
+							|| look.x * dx + look.z * dz > 0.7 * Math.sqrt(dx * dx + dz * dz);
+				}
+			}
+		}
+		if (close) {
+			door.alone = 0;
+			if (coming && !door.held && !state.getValue(OPEN)) {
+				block.setGroupOpen(level, pos, true);
+			}
+		} else {
+			door.held = false;
+			if (state.getValue(OPEN) && !state.getValue(POWERED) && ++door.alone >= 5) {
+				door.alone = 0;
+				block.setGroupOpen(level, pos, false);
+			}
+		}
+	}
+
+	/** Opens or closes this door and every sliding door standing next to it in the same wall. */
+	void setGroupOpen(Level level, BlockPos lower, boolean open) {
+		BlockState origin = level.getBlockState(lower);
+		if (!origin.is(this)) {
+			return;
+		}
+		List<BlockPos> group = this.group(level, lower);
 		for (BlockPos p : group) {
 			BlockState s = level.getBlockState(p);
 			if (s.getValue(OPEN) != open) {
@@ -195,6 +279,7 @@ public class SlidingDoorBlock extends BaseEntityBlock {
 
 	@Override
 	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		return level.isClientSide() ? createTickerHelper(type, VaultBlocks.SLIDING_DOOR_ENTITY, SlidingDoorBlockEntity::clientTick) : null;
+		return level.isClientSide() ? createTickerHelper(type, VaultBlocks.SLIDING_DOOR_ENTITY, SlidingDoorBlockEntity::clientTick)
+				: createTickerHelper(type, VaultBlocks.SLIDING_DOOR_ENTITY, SlidingDoorBlock::watch);
 	}
 }

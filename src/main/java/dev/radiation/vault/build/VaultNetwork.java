@@ -141,7 +141,8 @@ final class VaultNetwork {
 		int zd = this.plan.doorZ();
 		// between the entrance and the door: a terminal for those who come home
 		this.terminal(m, m, zd - 3, -4, "{r}", "gate");
-		this.inWall(m, zf + 2, 2, 5, "radiation", "AIRLOCK");
+		// on the left if the elevator's lobby opens on the right
+		this.inWall(m, zf + 2, 2, this.plan.spiral() ? -5 : 5, "radiation", "AIRLOCK");
 		// behind the door; its console stands on the right of the terminal
 		Frame gear = m.to(this.plan.gearWallZ() - 1, 0, 0, m.in().getOpposite());
 		this.terminal(m, gear, 1, 2, "{out}", "door");

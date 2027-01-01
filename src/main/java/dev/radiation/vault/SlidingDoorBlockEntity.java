@@ -9,6 +9,10 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Client-side slide animation of a sliding door; the open/closed state itself lives in the block state. */
 public class SlidingDoorBlockEntity extends BlockEntity {
 	public static final int SLIDE_TICKS = 12;
+	/** Server: shut by hand, so it stays shut until nobody is near. */
+	boolean held;
+	/** Server: how often in a row nobody was near. */
+	int alone;
 	private int progress = -1;
 	private int prevProgress;
 

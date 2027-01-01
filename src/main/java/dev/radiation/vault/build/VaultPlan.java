@@ -183,6 +183,9 @@ public record VaultPlan(int number, int depth, int floors, boolean spiral, int q
 		List<Box> out = new ArrayList<>();
 		if (this.spiral) {
 			out.add(new Box(0, null, -3, 2, 3, 8));
+			// the elevator and its lobby
+			out.add(new Box(0, null, 7, 3, 9, 5));
+			out.add(new Box(0, null, 7, 7, 9, 11));
 		} else if (this.depth > 0) {
 			out.add(new Box(0, null, -1, 2, 1, this.frontZ() - 1));
 		}

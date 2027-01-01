@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "radiation:vault_sliding_door",
+    "minecraft:redstone"
+  ],
+  "result": {
+    "id": "radiation:vault_elevator_door"
+  }
+}

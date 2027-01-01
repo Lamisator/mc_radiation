@@ -50,8 +50,17 @@ final class VaultReactor {
 		this.a = a;
 		this.b = a.b;
 		this.m = m;
-		this.r = m.to(a.plan.corridorEndZ() - 1, 0, 0, m.in().getOpposite());
-		this.link.putLong("reactor", this.r.at(CU - 2, -4, CV - 3).asLong());
+		this.r = frame(a.plan, m);
+		this.link.putLong("reactor", controller(a.plan, m).asLong());
+	}
+
+	private static Frame frame(VaultPlan plan, Frame m) {
+		return m.to(plan.corridorEndZ() - 1, 0, 0, m.in().getOpposite());
+	}
+
+	/** Where the reactor controller goes, with the frame of the reactor's floor. */
+	static net.minecraft.core.BlockPos controller(VaultPlan plan, Frame m) {
+		return frame(plan, m).at(CU - 2, -4, CV - 3);
 	}
 
 	/** Its directions: u back from the stairwell, v to the left of the vault's. */

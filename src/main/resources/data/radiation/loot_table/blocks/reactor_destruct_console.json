@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radiation:reactor_destruct_console"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "radiation:blocks/reactor_destruct_console"
+}

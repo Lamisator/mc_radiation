@@ -28,6 +28,8 @@ public class RadiationClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(RadiationSettingsPayload.TYPE, (payload, context) -> ClientRadiationState.onSettings(payload));
 		ClientPlayNetworking.registerGlobalReceiver(dev.radiation.network.VaultBuilderStatePayload.TYPE,
 				(payload, context) -> context.client().gui.setScreen(new dev.radiation.client.vault.VaultBuilderScreen(payload)));
+		ClientPlayNetworking.registerGlobalReceiver(dev.radiation.network.DestructStatePayload.TYPE,
+				(payload, context) -> dev.radiation.client.vault.DestructScreen.receive(payload));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientRadiationState.reset());
 		ClientPlayNetworking.registerGlobalReceiver(dev.radiation.network.CloudPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> CloudRenderer.receive(payload)));
@@ -56,6 +58,7 @@ public class RadiationClient implements ClientModInitializer {
 				dev.radiation.client.purifier.WaterPurifierScreen::new);
 
 		BlockEntityRendererRegistry.register(VaultBlocks.VAULT_DOOR_ENTITY, VaultDoorRenderer::new);
+		BlockEntityRendererRegistry.register(VaultBlocks.ELEVATOR_ENTITY, dev.radiation.client.vault.ElevatorRenderer::new);
 		BlockEntityRendererRegistry.register(VaultBlocks.SLIDING_DOOR_ENTITY, SlidingDoorRenderer::new);
 		ClientHooks.openVaultDoorSettings = door -> Minecraft.getInstance().gui.setScreen(new VaultDoorScreen(door));
 		ClientHooks.vaultAlarm = door -> Minecraft.getInstance().getSoundManager().play(new VaultAlarmSound(door));

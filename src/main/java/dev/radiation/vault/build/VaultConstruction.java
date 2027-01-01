@@ -416,6 +416,12 @@ public final class VaultConstruction {
 						this.level.setBlock(p, Blocks.AIR.defaultBlockState(), LOUD);
 					}
 				}
+				// wall cable comes before the walls it holds on to
+				for (BlockPos p : this.before.positions) {
+					if (BuiltInRegistries.BLOCK.getKey(this.level.getBlockState(p).getBlock()).toString().equals("gridworks:wall_cable")) {
+						this.level.setBlock(p, Blocks.AIR.defaultBlockState(), LOUD);
+					}
+				}
 			}
 			if (this.index >= this.before.positions.size()) {
 				this.index = 0;

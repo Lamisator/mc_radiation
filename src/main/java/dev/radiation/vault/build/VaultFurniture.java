@@ -199,8 +199,8 @@ final class VaultFurniture {
 				b.put(f, u, y, -1, "minecraft:iron_bars");
 			}
 		}
-		b.put(f, 5, 0, -2, "radiation:vault_sliding_door[facing={in},half=lower]");
-		b.put(f, 5, 1, -2, "radiation:vault_sliding_door[facing={in},half=upper]");
+		b.put(f, 5, 0, -2, "radiation:vault_sliding_door[facing={in},half=lower,auto=false]");
+		b.put(f, 5, 1, -2, "radiation:vault_sliding_door[facing={in},half=upper,auto=false]");
 		bed(b, f, 7, -4, "{l}", "gray");
 		b.put(f, 8, 0, -2, "minecraft:cauldron");
 		// armoury

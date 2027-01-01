@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.20.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.21.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -70,7 +70,7 @@ Version 1.2.0 adds everything you need to build a Fallout-style fallout shelter.
 | **Vault Door** | The big cog door for a round 5×5 opening. Place it in the middle of the opening, facing the outside. It sits flush with the wall on both sides, in a steel collar that fills the opening around the cog. A **screw arm** behind it extends, screws into the cog, pulls it back into the vault and lets go; the cog then rolls aside. Closing runs the other way. An alarm klaxon sounds the whole time. It is blast-proof. |
 | **Vault Door Console** | A pedestal with a big button: opens or closes the nearest vault door within 16 blocks. A vault door also toggles on a redstone pulse. |
 | **Vault Alarm Light** | A rotating amber warning light. It spins and lights up while a vault door within 16 blocks opens or closes. Mount it on any wall, floor or ceiling. |
-| **Vault Sliding Door** | A two-block steel door that slides up into the wall above it. Doors standing side by side in the same wall open together, so you can build wider doorways. Opens by hand or redstone. |
+| **Vault Sliding Door** | A two-block steel door that slides up into the wall above it. Doors standing side by side in the same wall open together, so you can build wider doorways. Since 1.21.0 it **opens by itself** when you walk up to it and closes behind you; whoever only walks past along the wall leaves it shut. By hand and redstone work too: shut by hand, it stays shut until you have left. Sneak and use it with empty hands to turn the automatic off. |
 | **Vault Wall Panel**, **Striped Vault Wall Panel**, **Vault Pipe Panel** | Riveted steel walls: plain, with the blue and yellow stripe, and with pipes. |
 | **Vault Floor Plate**, **Vault Floor Grate** | Tread plate and see-through grating. |
 | **Hazard Stripes**, **Vault Door Frame** | Yellow and black warning stripes; heavy frame blocks for the door opening. |
@@ -87,6 +87,8 @@ Version 1.2.0 adds everything you need to build a Fallout-style fallout shelter.
 **Room the door needs.** The door is 5 blocks across. Behind it (inside the vault) keep the space clear: **7 blocks deep** for the screw arm, **4 blocks above the door's centre** for the arm's ceiling mount, and **8 blocks to the side** the door rolls to. Corners of the 5×5 square stay solid; use Vault Door Frame blocks there.
 
 **Number and roll direction.** Sneak and use the door to set the number painted on it (0 to 999) and which side it rolls to. Only operators and players in creative mode can do this.
+
+**Opening by itself** (since 1.21.0). The door opens when a player comes within about five blocks outside or three inside, and closes again when nobody is near. While there is dangerous radiation outside (0.5 rad/s), it does not open by itself for somebody inside, only for whoever wants to come in; the console still opens it. Before a nuclear strike, keep away from it, turn the automatic off or lock the door. Opened at a console, by redstone or by a computer it stays open; closed there, it stays closed until everybody has gone. A door that the computers have locked stays shut. The same settings menu turns the automatic off.
 
 ![Setting the door's number](docs/img/vault_door_settings.jpg)
 
@@ -111,7 +113,7 @@ Since 1.15.0, for **operators only**. This block builds a whole vault in a few s
 - **Furniture and supplies** can be left out.
 - **Shielding:** vault panels inside, a closed hull of two layers of heavy concrete outside (one before 1.16.0). It holds back radiation, blasts, water and lava, see below.
 
-**Wiring.** With [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 installed, the vault is fully wired. A 100 A cable runs under the floor along the whole vault; in the corridor you can see it through the grating. Each room has its own 10 A breaker beside the door, which is also its light switch, and wall cable from there to the lamps. In the **generator room**, two Lava Generators (4 kW) over sealed lava pools run without fuel and two half-charged Grid Battery Storages cover outages. For emergencies, a fuel generator waits behind an open breaker. All of it goes through a meter and a 63 A main breaker, and a control room display shows the state. Leave that room out and the lamps stay dark until you connect 230 V to the cable under the floor. Without Gridworks, the vault gets lamps that need no power.
+**Wiring.** With [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 installed, the vault is fully wired. A 100 A cable runs under the floor along the whole vault; in the corridor you can see it through the grating. Each room has its own 10 A breaker beside the door, which is also its light switch, and wall cable from there to the lamps. In the **generator room**, two Lava Generators (4 kW) over sealed lava pools run without fuel and two half-charged Grid Battery Storages cover outages. For emergencies, a fuel generator waits behind an open breaker. All of it goes through a meter and a 63 A main breaker, and a control room display shows the state. Leave that room out and the lamps stay dark until you connect 230 V to the cable under the floor. Since 1.21.0 the lamps in the entrance and the stairwells hang on the vault's power as well: without it the whole vault is dark. Vaults built before keep their old panels there, which need none. Only without Gridworks, when there is no grid, does the vault get lamps that need no power.
 
 ![The generator room: battery storage, emergency generator and the bus under the ceiling](docs/img/vault_builder_power.jpg)
 
@@ -129,7 +131,29 @@ After a SCRAM, reset it at the console or the terminal and give it a power again
 
 ![The reactor hall](docs/img/vault_builder_reactor.jpg)
 
+**Reactor self-destruct** (since 1.21.0). In a vault with a reactor, a console with a red button stands on the overseer's desk. Only operators can use it. Right-click it, choose, lift the cover and trigger:
+
+| | What happens |
+| --- | --- |
+| **Meltdown** | The cooling water is drained and the protection system bypassed. About half a minute later the fuel melts into corium. The building stays whole. |
+| **Explosion** | The reactor goes prompt critical at once. The vault's containment holds: the core is gone, the rooms above are not. |
+| **Both** | The fuel heats up first, then the reactor explodes. |
+
+- **Containment:** for an explosion, choose whether it stays shut or is **blown open**. Blown open, everything above the core flies away up to the surface, fallout spreads over the land, and the vault is no place to stay any more, the overseer's office included.
+- **Countdown:** at once or up to five minutes, with the alarm and a warning to everybody near. **Call off** works until the first fuel melts; the reactor then shuts down with fresh water. A server restart calls it off as well.
+- The console is in the creative inventory too. Placed by hand, for example in an older vault, it takes the nearest working reactor within 96 blocks. Outside a vault, it depends on the concrete whether a contained explosion really stays inside.
+
+![The console: what is to happen, the countdown and the trigger under its cover](docs/img/vault_destruct.jpg)
+
 ![The spiral staircase from above, with the puddle at the bottom](docs/img/vault_builder_spiral.jpg)
+
+**Elevator** (since 1.21.0). With the spiral staircase comes an elevator, in its own shaft on the right of it: from the surface down to a lobby beside the chamber in front of the vault door. Walk up to its door, or use the door, and the cabin comes. Step in and wait two seconds: it takes you to the other end at 8 blocks a second. Its doors open only while the cabin is there. It runs on the vault's 230 V (3 kW while moving); without power the cabin sinks gently to the bottom and lets you out, and there are still the stairs.
+
+To build one yourself: a shaft of 3×3 blocks, the **Vault Elevator** in the middle of its floor, and **Vault Elevator Doors** in the wall at every stop, up to three side by side and with two blocks of wall above them. The cabin is open at the front and the back, in the direction the machine faces. With more than two stops it goes from one to the next, and back at the end.
+
+![The elevator beside the stairs, seen from outside](docs/img/vault_elevator.jpg)
+
+![The lobby at the bottom, seen from the cabin](docs/img/vault_elevator_lobby.jpg)
 
 **Radio studio** (since 1.17.0, with [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 and Gridworks). Three stations, each with its own mast on the surface: shortwave from 80 to 10 m with about 800 W from an end-fed wire, 2 m and 70 cm with about 200 W from a collinear, and an FM broadcast station with a discone. They are tuned and powered; the callsign is V and the vault's number, the station is called VAULT 76 RADIO.
 
@@ -180,6 +204,8 @@ Every terminal runs the program `vault`, with the arrow keys and Enter or with t
 | Vault Door Console | Stone button on top, glass pane / redstone / glass pane, 3 iron ingots |
 | Vault Alarm Light | Glowstone dust, orange stained glass pane / redstone / orange stained glass pane, iron ingot |
 | Vault Sliding Door ×2 | 5 iron ingots and a piston (iron, iron / piston, iron / iron, iron) |
+| Vault Elevator | Iron chain, iron block, iron chain / piston, redstone block, piston / 3 iron blocks |
+| Vault Elevator Door | Vault Sliding Door and redstone dust |
 | Vault Wall Panel ×8 | 8 smooth stone around an iron ingot |
 | Striped Vault Wall Panel ×2 | 2 wall panels, yellow dye, blue dye |
 | Vault Pipe Panel | Wall panel and a copper ingot |
@@ -689,7 +715,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.20.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.21.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).
