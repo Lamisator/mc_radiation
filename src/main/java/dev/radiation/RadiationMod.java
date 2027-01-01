@@ -76,6 +76,7 @@ public class RadiationMod implements ModInitializer {
 			RadiationTracker.onServerStopping(server);
 		});
 		ServerLifecycleEvents.AFTER_SAVE.register((server, flush, force) -> {
+			RadiationTracker.onWorldSaved();
 			RadiationTracker.saveSources();
 			dev.radiation.world.Clouds.save();
 		});

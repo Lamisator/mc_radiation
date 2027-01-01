@@ -75,6 +75,9 @@ public class GeigerCounterItem extends Item {
 				if (r.fallout() >= 0.0005f) {
 					sp.sendSystemMessage(Component.translatable("message.radiation.probe.fallout", fmt(r.fallout())).withStyle(ChatFormatting.GRAY));
 				}
+				if (r.activated() >= 0.0005f) {
+					sp.sendSystemMessage(Component.translatable("message.radiation.probe.activated", fmt(r.activated())).withStyle(ChatFormatting.GRAY));
+				}
 				if (r.lasting() >= 0.0005f) {
 					sp.sendSystemMessage(Component.translatable("message.radiation.probe.lasting", fmt(r.lasting())).withStyle(ChatFormatting.GRAY));
 				}

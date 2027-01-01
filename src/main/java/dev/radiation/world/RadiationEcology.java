@@ -85,6 +85,9 @@ public final class RadiationEcology {
 	 */
 	public static boolean suppressGrowth(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 		RadiationConfig.Ecology eco = RadiationConfig.get().ecology;
+		if (Regrowth.holdsLeaves(level, pos, state)) {
+			return true;
+		}
 		if (!eco.enabled || !grows(state) || !hot(level, pos)) {
 			return false;
 		}
@@ -142,6 +145,12 @@ public final class RadiationEcology {
 		if (storage) foodAt = now;
 		for (ServerLevel level : server.getAllLevels()) {
 			LongOpenHashSet hot = HOT.get(RadiationTracker.dimensionId(level));
+			// what has withered comes back where the land is clean (in a chunk with some radiation left, looked at less often)
+			for (long chunk : Regrowth.chunks(level)) {
+				if (hot == null || !hot.contains(chunk) || mixRuns % 10 == 0) {
+					WORK.add(() -> Regrowth.regrow(level, chunk));
+				}
+			}
 			if (hot == null || hot.isEmpty()) {
 				continue;
 			}
@@ -204,7 +213,20 @@ public final class RadiationEcology {
 		}
 	}
 
+	/** Withers a block if the dose rate is high enough for it, and has what was there remembered. */
 	private static boolean change(ServerLevel level, BlockPos pos, BlockState s, float rate, RadiationConfig.Ecology eco) {
+		if (s.isAir()) {
+			return false;
+		}
+		Map<BlockPos, BlockState> seen = Regrowth.look(level, pos);
+		if (!wither(level, pos, s, rate, eco)) {
+			return false;
+		}
+		Regrowth.note(level, seen);
+		return true;
+	}
+
+	private static boolean wither(ServerLevel level, BlockPos pos, BlockState s, float rate, RadiationConfig.Ecology eco) {
 		if (s.is(BlockTags.LEAVES)) {
 			if (rate >= eco.leafDeathRads) {
 				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

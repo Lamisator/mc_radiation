@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "radiation:reinforced_concrete",
+    { "id": "redbutton:reinforced_concrete", "required": false },
+    { "id": "redbutton:silo_hatch", "required": false },
     "radiation:vault_wall",
     "radiation:vault_wall_stripe",
     "radiation:vault_wall_pipes",

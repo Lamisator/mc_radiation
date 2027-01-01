@@ -159,6 +159,8 @@ public class RadiationConfig {
 		public float grassToDirtRads = 2.0f;
 		/** Dirt of every kind turns to sand: nothing lives in the soil any more and it crumbles. */
 		public float soilToSandRads = 25.0f;
+		/** What has withered comes back once the place is completely free of radiation. */
+		public boolean regrows = true;
 		/**
 		 * Animals and villagers (not undead) take up rads exactly like players: from any dose rate (where it is at least
 		 * 0.01 rad/s), with the same sickness stages and effects, losing the same share of their health, and dying at

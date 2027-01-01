@@ -67,6 +67,7 @@ public final class RadiationTracker {
 		EmitterIndex.reset();
 		Pulses.clear();
 		Contamination.load(server);
+		Regrowth.load(server);
 		clearAbsorptionCache();
 		STATES.clear();
 		VISUALIZERS.clear();
@@ -80,6 +81,7 @@ public final class RadiationTracker {
 		}
 		sources = null;
 		Contamination.unload();
+		Regrowth.unload();
 		RadiationEcology.reset();
 		EmitterIndex.reset();
 		Pulses.clear();
@@ -92,6 +94,16 @@ public final class RadiationTracker {
 			sources.saveIfDirty();
 			Contamination.saveIfDirty();
 		}
+	}
+
+	/** The world has just been saved: what has withered in it is saved with it, so that the two always match. */
+	public static void onWorldSaved() {
+		Regrowth.save();
+	}
+
+	/** How many blocks withered by radiation are remembered, in all dimensions. */
+	public static int witheredBlocks() {
+		return Regrowth.count();
 	}
 
 	/** Re-reads radiation_sources.json, e.g. after it was edited by hand. */

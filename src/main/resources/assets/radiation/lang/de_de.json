@@ -100,6 +100,7 @@
   "message.radiation.probe.clean": "Sauber: keine Kontamination in diesem Feld",
   "message.radiation.probe.total": "Feld: %s rad/s (einen Meter über einer gleichmäßigen Fläche davon)",
   "message.radiation.probe.fallout": "  Fallout: %s rad/s (klingt ab)",
+  "message.radiation.probe.activated": "  durch Neutronen aktiviert: %s rad/s (binnen eines Tages verschwunden)",
   "message.radiation.probe.lasting": "  dauerhaft (Spaltprodukte): %s rad/s (bleibt, bis es abgewaschen wird)",
   "message.radiation.probe.near": "Stärkstes Feld daneben: %s rad/s",
   "message.radiation.geiger_sound.on": "Geigerknacken an, Lautstärke %s %% (/geiger volume <0-200>, /geiger off)",

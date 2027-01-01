@@ -95,6 +95,21 @@ public class ContaminationTour implements FabricClientGameTest {
 			System.out.println("[contamination] after spraying: " + sp.getServer().computeOnServer(server -> this.measure(server.overworld()))
 					+ " | water left in the sprayer " + context.computeOnClient(mc -> DecontaminationSprayerItem.water(mc.player.getInventory().getItem(0))));
 
+			// ground activated by neutrons: in the ground, the stronger counts, saved and loaded, gone after a day
+			String act = sp.getServer().computeOnServer(server -> {
+				ServerLevel level = server.overworld();
+				BlockPos p = new BlockPos(0, this.g + 1, -60);
+				Contamination.activate(level, 0, -60, 16, 30);
+				Contamination.activate(level, 0, -60, 10, 30);
+				Contamination.Reading now = Contamination.read(level, p);
+				Contamination.save();
+				Contamination.load(server);
+				Contamination.Reading again = Contamination.read(level, p);
+				boolean ok = now.activated() > 12 && now.activated() <= 16 && now.fallout() == 0 && Math.abs(again.activated() - now.activated()) < 0.01;
+				return (ok ? "PASS" : "FAIL") + " activated ground " + now + ", loaded again " + again + "; meadow " + this.measure(level);
+			});
+			System.out.println("[contamination] " + act);
+
 			// a swim in the pond: rads before and after 10 seconds under water
 			float before = sp.getServer().computeOnServer(server -> RadiationTracker.getRads(server.getPlayerList().getPlayers().get(0)));
 			sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(24.5, this.g - 1.5, 4.5));

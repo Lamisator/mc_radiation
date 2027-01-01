@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.17.1.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.18.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -254,6 +254,15 @@ Gräser und Kräuter vertragen ein Mehrfaches. Eine Rate von 1 rad/s (36 Gy pro 
 Nur das Land in der Nähe von Strahlung wird betrachtet, ein paar Oberflächenblöcke pro Chunk und Sekunde. Das kostet
 wenig, und Veränderungen kommen über ein paar Minuten statt auf einmal. Alle Schwellen stehen in der Konfiguration (`ecology`).
 
+**Es wächst wieder nach** (seit 1.18.0). Radiation merkt sich jeden Block, den es verdorren lässt. Sobald ein Ort wieder
+**vollständig frei von Strahlung** ist, bekommt er zurück, was dort stand: Gras, Erde, Ackerboden samt Feldfrüchten, Blumen,
+Laub, Ranken. Das dauert einige Sekunden bis wenige Minuten. Wo du in der Zwischenzeit gebaut, gegraben oder gepflanzt hast,
+wird nichts zurückgesetzt. Land, das vor 1.18.0 verdorrt ist, hat sich die Mod nicht gemerkt. `ecology.regrows = false` schaltet es ab.
+
+| Vorher | Verdorrt | Einen Tag später |
+|---|---|---|
+| ![](docs/img/regrowth_before.jpg) | ![](docs/img/regrowth_withered.jpg) | ![](docs/img/regrowth_back.jpg) |
+
 ## Verstrahlte Nahrung
 
 Seit 1.7.0 **hat jede Nahrung eine Kontamination**: die Rad, die du aufnimmst, wenn du sie isst. Der Tooltip zeigt sie
@@ -335,6 +344,11 @@ ins nächste Wasser im Umkreis von 16 Blöcken, das dadurch seinerseits verstrah
 Rest geht in den Abfluss. In einem Test brachten fünf Sekunden Sprühen eine Wiese an der besprühten Stelle von 0,76 auf
 0,29 rad/s (der Rest kommt von den Feldern drumherum). Rezept: Eisenbarren, ein Kolben, ein Eimer, ein Haken (der Abzug)
 und gelber Farbstoff.
+
+**Neutronen machen Boden und Wasser radioaktiv** (seit 1.18.0): Eine Neutronenwaffe ([RedButton](https://github.com/Lamisator/mc_redbutton)
+1.14.1) hinterlässt eine dritte Art der Verstrahlung, die *Aktivierung*. Sie ist stark, halbiert sich alle vier Minuten und ist
+nach einem Minecraft-Tag verschwunden, im Wasser wie an Land. Wo sich mehrere Zündungen überschneiden, zählt die stärkste. Mit
+dem Sprüher bekommst du sie früher weg.
 
 **Messen.** Der Messer des Geigerzählers zeigt alles, was dich erreicht, den Boden eingeschlossen. Um den Boden
 selbst zu messen, **schleiche und mach mit dem Geigerzähler einen Rechtsklick auf den Boden (oder Wasser)** (seit 1.10.1):
@@ -562,6 +576,7 @@ beim Laden aktualisiert; 1.8.0 leert `food.notContaminating`, wenn es noch die a
 | `ecology.plantDeathRads` | 1.0 | Feldfrüchte, Blumen, Gras, Farne und Setzlinge sterben ab |
 | `ecology.grassToDirtRads` | 2.0 | Gras, Podsol, Moos und Ackerboden werden zu Erde |
 | `ecology.soilToSandRads` | 25.0 | Erde wird zu Sand |
+| `ecology.regrows` | true | Verdorrtes kommt zurück, sobald der Ort vollständig frei von Strahlung ist |
 | `ecology.animalsTakeRads` | true | Tiere und Dorfbewohner nehmen Rad genau wie Spieler auf (ab 0,01 rad/s): dieselben Krankheitsstufen und Wirkungen, derselbe Anteil ihrer Gesundheit geht verloren, Tod bei `maxRads` |
 | `food.enabled` | true | Nahrung trägt Kontamination, und sie zu essen gibt Rad |
 | `food.cropUptake` | 20 | Rad pro geerntetem Stück für jedes rad/s an der Pflanze |
@@ -679,7 +694,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.17.1.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.18.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

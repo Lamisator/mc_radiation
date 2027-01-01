@@ -206,6 +206,15 @@ public final class RadiationApi {
 	}
 
 	/**
+	 * Neutrons (a neutron weapon) make the land radioactive: {@code rads} (rad/s one metre above it) at {@code centre}, falling
+	 * off with the square towards {@code radius}, in the ground and in water. It halves every 4800 ticks and is gone after a
+	 * Minecraft day, or washed off sooner. Where several bursts overlap the strongest counts. Since 1.18.0.
+	 */
+	public static void activateGround(ServerLevel level, Vec3 centre, float rads, float radius) {
+		dev.radiation.world.Contamination.activate(level, centre.x, centre.z, rads, radius);
+	}
+
+	/**
 	 * Every contaminated 4x4 patch of ground or water in the level with at least {@code least} rad/s: west/north corner,
 	 * height (Integer.MIN_VALUE while it has not been settled on unloaded land), dose rate, water or ground. Since 1.10.0.
 	 */

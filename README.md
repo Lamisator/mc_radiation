@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.17.1.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.18.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -252,6 +252,15 @@ herbs take several times more. A rate of 1 rad/s (36 Gy an hour) kills most plan
 Only the land near radiation is looked at, a few surface blocks per chunk every second, so it costs little
 and changes come over a few minutes rather than at once. All thresholds are in the config (`ecology`).
 
+**It grows back** (since 1.18.0). Radiation remembers every block it lets wither. Once a place is **completely free of
+radiation** again, it gets back what stood there: grass, soil, farmland with its crops, flowers, leaves, vines. That takes
+some seconds to a few minutes. Where you have built, dug or planted in the meantime, nothing is put back. Land that withered
+before 1.18.0 is not remembered. `ecology.regrows = false` turns it off.
+
+| Before | Withered | A day later |
+|---|---|---|
+| ![](docs/img/regrowth_before.jpg) | ![](docs/img/regrowth_withered.jpg) | ![](docs/img/regrowth_back.jpg) |
+
 ## Contaminated food
 
 Since 1.7.0 **every food has a contamination**: the rads you take up when you eat it. The tooltip shows it in red right
@@ -308,6 +317,10 @@ first start), and so do fission products that lie around or are kept in an ordin
 walls, roofs and the ground in between shield, and it gets weaker higher up. Fallout fades as it always did; **lasting
 contamination** (spilled fission products) has a half-life of 3650 Minecraft days (`contamination.lastingHalfLifeDays`)
 - in practice it stays until it is washed off.
+
+**Neutrons make ground and water radioactive** (since 1.18.0): a neutron weapon ([RedButton](https://github.com/Lamisator/mc_redbutton)
+1.14.1) leaves a third kind of contamination, *activation*. It is strong, halves every four minutes and is gone after one
+Minecraft day, in water as on land. Where several bursts overlap, the strongest counts. The sprayer washes it off sooner.
 
 **Water gets contaminated too.** Fallout that comes down on a lake or river goes into the water, so does the runoff of a
 decontamination, and a lake slowly mixes: every 20 seconds a contaminated patch gives a tenth of its excess to the water
@@ -545,6 +558,7 @@ on load; 1.8.0 empties `food.notContaminating` if it still holds the old default
 | `ecology.plantDeathRads` | 1.0 | Crops, flowers, grass, ferns and saplings die |
 | `ecology.grassToDirtRads` | 2.0 | Grass, podzol, moss and farmland turn to dirt |
 | `ecology.soilToSandRads` | 25.0 | Dirt turns to sand |
+| `ecology.regrows` | true | What has withered comes back once the place is completely free of radiation |
 | `ecology.animalsTakeRads` | true | Animals and villagers take up rads exactly like players (from 0.01 rad/s): the same sickness stages and effects, the same share of their health lost, death at `maxRads` |
 | `food.enabled` | true | Food carries contamination and eating it gives rads |
 | `food.cropUptake` | 20 | Rad per harvested item for each rad/s at the plant |
@@ -660,7 +674,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.17.1.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.18.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).
