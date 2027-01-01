@@ -16,6 +16,10 @@
     "radiation:vault_sliding_door",
     "radiation:vault_builder",
     "radiation:nuclear_waste_barrel",
-    "radiation:water_purifier"
+    "radiation:water_purifier",
+    "radiation:radiation_sensor",
+    "radiation:weather_sensor",
+    "radiation:motion_sensor",
+    "radiation:seismic_sensor"
   ]
 }

@@ -4,6 +4,11 @@ plugins {
 }
 
 repositories {
+	maven {
+		// ComputerCraft's API
+		url = "https://maven.squiddev.cc"
+		content { includeGroup "cc.tweaked" }
+	}
 	// Add repositories to retrieve artifacts from in here.
 	// You should only use this when depending on other mods because
 	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
@@ -36,6 +41,10 @@ dependencies {
 		localRuntime files("libs/gridworks-${project.gridworks_version}.jar")
 	}
 
+	// optional: peripherals, and what the vault builder wires to the computers (dev.radiation.computer); not bundled
+	compileOnly "cc.tweaked:cc-tweaked-26.3-fabric-api:${project.cc_version}"
+	compileOnly files("libs/fission-${project.fission_version}.jar", "libs/hamradio-${project.hamradio_version}.jar")
+
 	// screenshot tour through a saved map that needs these mods: -PmapMods=/path/a.jar,/path/b.jar
 	if (project.hasProperty("mapMods")) {
 		localRuntime files(project.property("mapMods").toString().split(","))
@@ -50,6 +59,7 @@ loom {
 				vmArg "-Dradiation.scene=" + (project.findProperty("scene") ?: "")
 				vmArg "-Dradiation.seed=" + (project.findProperty("seed") ?: "73")
 				vmArg "-Dradiation.depth=" + (project.findProperty("vaultDepth") ?: "16")
+				vmArg "-Dradiation.plan=" + (project.findProperty("vaultPlan") ?: "")
 				vmArg "-Dradiation.nuke=" + (project.findProperty("nuke") ?: "")
 				vmArg "-Dradiation.mapShots=" + (project.findProperty("mapShots") ?: "")
 				vmArg "-Dradiation.renderDistance=" + (project.findProperty("renderDistance") ?: "10")
@@ -120,4 +130,8 @@ fabricApi {
 		clearRunDirectory = false
 		username = "Lamisator"
 	}
+}
+
+dependencies {
+	gametestCompileOnly files("libs/hamradio-${project.hamradio_version}.jar")
 }

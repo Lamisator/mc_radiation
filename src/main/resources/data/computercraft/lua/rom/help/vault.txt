@@ -1,0 +1,31 @@
+vault runs the control system of a vault (Radiation mod).
+
+It uses whatever it finds on the network or next to the computer:
+ vault_door        the door, or its console
+ radiation_sensor, motion_sensor, weather_sensor, seismic_sensor
+ grid_storage, electricity_meter, power_diode   (Gridworks)
+ fission_reactor   the control room's panels   (Fission)
+ water_purifier
+ radio             transceivers and studios   (Ham Radio)
+ monitor           the status board
+ speaker           alarms
+
+vault                      starts it
+vault start gate           for a terminal outside: it cannot be
+                           ended, and unlocks only with the code
+vault start overseer board also shows the status on all monitors
+vault board                only the monitors
+vault install gate         starts it with the computer
+
+Arrow keys and Enter, or the mouse. Backspace goes back.
+Ctrl+T ends it.
+
+For your own programs:
+ local door = peripheral.find("vault_door")
+ door.getStatus() door.open() door.close()
+ door.lock() door.unlock("code") door.setCode("new", "old")
+ door.setAlarm(true)
+ sensor.getRadiation() getPeak() getContamination() resetPeak()
+ sensor.getWeather() getContacts() getLastEvent()
+ sensor.getLabel() setLabel("NAME") isOutside() setOutside(true)
+ event "seismic_event", name, magnitude, distance, bearing

@@ -28,6 +28,9 @@
 		"fabric-api": "*"
 	},
 	"suggests": {
-		"gridworks": ">=1.5.0"
+		"gridworks": ">=1.5.0",
+		"fission": ">=1.8.0",
+		"hamradio": ">=1.17.0",
+		"computercraft": ">=1.120.0"
 	}
 }

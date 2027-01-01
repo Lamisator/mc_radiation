@@ -37,7 +37,9 @@ public class RadiationMod implements ModInitializer {
 		ModRegistry.init();
 		dev.radiation.food.FoodContamination.init();
 		VaultBlocks.init();
+		dev.radiation.sensor.Sensors.init();
 		dev.radiation.purifier.PurifierBlocks.init();
+		dev.radiation.computer.Computers.init();
 		dev.radiation.thirst.Thirst.init();
 		dev.radiation.thirst.WaterSources.init();
 

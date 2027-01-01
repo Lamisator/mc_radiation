@@ -20,6 +20,10 @@
     "radiation:vault_alarm_light",
     "radiation:reinforced_concrete",
     "radiation:heavy_concrete",
-    "radiation:water_purifier"
+    "radiation:water_purifier",
+    "radiation:radiation_sensor",
+    "radiation:weather_sensor",
+    "radiation:motion_sensor",
+    "radiation:seismic_sensor"
   ]
 }

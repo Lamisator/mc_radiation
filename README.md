@@ -104,7 +104,10 @@ Since 1.15.0, for **operators only**. This block builds a whole vault in a few s
 
 - **Always there:** an antechamber, the cog door with its number, consoles and alarm lights, and the gear room behind it.
 - **Your choice:** atrium, generator room, overseer's office, cafeteria, clinic, water plant, hydroponics, storage, security with a cell, classroom, workshop, recreation room, and up to four quarters. With an atrium, the overseer's office lies above the corridor, with a window over the hall and a staircase to its gallery. Every room has a sign and a sliding door.
-- **Depth:** at 0 the vault starts right in front of you, which suits a mine or a hillside. Deeper, a staircase leads down to it, up to 40 blocks. The menu suggests 16 where the land in front of you is too low to cover it. Hold Shift to change number and depth in steps of ten.
+- **Depth:** at 0 the vault starts right in front of you, which suits a mine or a hillside. Deeper, a staircase leads down to it, up to 120 blocks (40 before 1.17.0) as far as the world is deep enough. The menu suggests 16 where the land in front of you is too low to cover it. Hold Shift to change number and depth in steps of ten.
+- **Floors** (since 1.17.0): up to four, eight blocks apart. The rooms spread over them by themselves, and a stairwell at the end of the corridors connects them.
+- **Spiral staircase** (since 1.17.0, from a depth of 7): winds round an open shaft instead of the straight stairs. In a hurry, jump down the middle: a puddle at the bottom catches you.
+- **Nuclear reactor** and **Radio studio** (since 1.17.0) with Fission and Ham Radio, and **Computers and sensors** with CC: Tweaked, see below.
 - **Furniture and supplies** can be left out.
 - **Shielding:** vault panels inside, a closed hull of two layers of heavy concrete outside (one before 1.16.0). It holds back radiation, blasts, water and lava, see below.
 
@@ -115,6 +118,22 @@ Since 1.15.0, for **operators only**. This block builds a whole vault in a few s
 ![The atrium seen from the gallery](docs/img/vault_builder_atrium.jpg)
 
 ![The corridor, with the main cable under the grating](docs/img/vault_builder_corridor.jpg)
+
+**Nuclear reactor** (since 1.17.0, with [Fission](https://github.com/Lamisator/fission) 1.8 and Gridworks). A level of its own under the vault: a control room, and behind it the hall with turbine, generator and racks of 324 fresh fuel assemblies. The core is 5×5×6 blocks small, can do 16 MW and comes running at 5 MW under automatic control; it changes its fuel by itself and keeps the spent assemblies in basins and repository cells. It backs up the generator room through three power diodes:
+
+1. Reactor → reserve batteries: only what its own pump leaves over.
+2. Reserve → pump: so that it starts again after a standstill.
+3. Reserve → vault: only what the lava generators and their batteries cannot cover. Normally that is next to nothing; if they fail, it carries the whole vault, and nothing ever flows back.
+
+After a SCRAM, reset it at the console or the terminal and give it a power again. Right at the racks, the basins with spent fuel make themselves felt (up to 0.2 rad/s): do not linger there without a suit. There are some in the control room. With RedButton 1.13.1 or newer, an intact vault protects its reactor from nuclear blasts too.
+
+![The reactor hall](docs/img/vault_builder_reactor.jpg)
+
+![The spiral staircase from below](docs/img/vault_builder_spiral.jpg)
+
+**Radio studio** (since 1.17.0, with [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 and Gridworks). Three stations, each with its own mast on the surface: shortwave from 80 to 10 m with about 800 W from an end-fed wire, 2 m and 70 cm with about 200 W from a collinear, and an FM broadcast station with a discone. They are tuned and powered; the callsign is V and the vault's number, the station is called VAULT 76 RADIO.
+
+![The radio studio](docs/img/vault_builder_studio.jpg)
 
 **What an intact vault withstands** (since 1.16.0). Measured in the standard vault with the door closed:
 
@@ -131,6 +150,27 @@ With the door open, the gear room behind it gets 0.5 rad/s at that ground zero i
 Vaults built with 1.15 have the thinner hull; **Undo** and **Build** give them the new one.
 
 **Undo.** Use the block again and press **Undo**: the vault goes and everything is as it was before, including chests and what was in them. Whatever has been put into the vault since is lost. The record lies in the world folder (`radiation/vaults`), so this works after a restart too. Each block builds one vault; place another for the next. If chests or machines are in the way, the menu says so and asks before it builds over them.
+
+### Sensors, terminals and the door lock
+
+Since 1.17.0. Four **sensors** measure in front of their face once a second. Right-click one to read it; comparators work too.
+
+| Sensor | Measures | Comparator |
+|---|---|---|
+| **Radiation Sensor** | Dose rate, its peak, and the contamination of the ground in front | 1 from 0.01 rad/s, three steps more for every factor of ten |
+| **Weather Sensor** | Temperature, rain, snow, thunder, wind | 8 in rain, 15 in a thunderstorm |
+| **Motion Sensor** | Players, monsters and animals within 16 blocks that it can see | Number of contacts |
+| **Seismic Sensor** | Explosions: magnitude, distance, bearing (a creeper from 64 blocks away, warheads from much further) | Twice the magnitude, for three seconds |
+
+With [CC: Tweaked](https://modrinth.com/mod/cc-tweaked) they are peripherals, and the **Vault Builder** lays a computer network: sensors in the vault, at the entrance and on two posts on the surface, a status board of 7×3 monitors in the atrium, and terminals at the gate, in the gear room, in the overseer's office, security, generator room, studio and reactor control room.
+
+![A vault terminal](docs/img/vault_terminal.jpg)
+
+![The status board in the atrium](docs/img/vault_board.jpg)
+
+Every terminal runs the program `vault`, with the arrow keys and Enter or with the mouse: overview, vault door, radiation sensors, surface conditions, security, power, reactor, water, radios and an event log. It works on any computer: `vault install overseer board` sets one up that also shows the overview on its monitors, `help vault` explains the rest.
+
+**Locking the door.** A terminal can close and **lock** the vault door; then consoles and redstone no longer open it. With an **access code** set, unlocking needs it. The terminal outside the door can unlock only with that code, and cannot be ended with Ctrl+T. In creative mode, sneak and use a console to unlock without a code. **Auto-seal** (off by default) locks the door by itself when radiation outside rises above the alarm threshold or a heavy blast is felt, whoever may still be outside.
 
 ### Vault recipes
 
@@ -149,6 +189,7 @@ Vaults built with 1.15 have the thinner hull; **Undo** and **Build** give them t
 | Vault Door Frame ×4 | 2 iron ingots and 2 obsidian, diagonally |
 | Vault Light Panel ×2 | Iron nugget, glowstone, iron nugget |
 | Neon Tube ×2 | Glass pane, glowstone dust and blue, yellow or white dye |
+| Sensors | 6 iron ingots at the sides, glass pane on top, redstone below, and in the middle glowstone dust (radiation), a copper ingot (weather), an ender pearl (motion) or an amethyst shard (seismic) |
 
 ## Concrete and shielding
 
@@ -592,6 +633,24 @@ a while (an item on the ground, a cask on a wagon): renew it every few seconds u
 `contaminate(level, surface, rads)` adds lasting contamination to the patch at `surface` (the air block above the floor,
 or the water there), `contaminationAt(level, surface)` reads it, and `wash(level, surface, radius, share)` washes it off.
 Fission 1.5.0 uses them for fission products that lie around or are kept where they do not belong.
+
+### ComputerCraft peripherals
+
+Since 1.17.0. Attach them directly or with a wired modem. `vault.lua` in this mod's resources uses them all.
+
+| Type | Methods |
+|---|---|
+| all sensors | `getLabel()`, `setLabel(name)`, `isOutside()`, `setOutside(bool)` |
+| `radiation_sensor` | `getRadiation()`, `getPeak()`, `getContamination()` (rad/s), `resetPeak()` |
+| `weather_sensor` | `getWeather()` → `raining, thundering, falling, temperature, windFrom, windSpeed, skyLight` |
+| `motion_sensor` | `getContacts()` → list of `name, kind, distance`; `getRange()` |
+| `seismic_sensor` | `getLastEvent()` → `magnitude, distance, bearing, age`; event `seismic_event, name, magnitude, distance, bearing` |
+| `vault_door` (door or console) | `getStatus()` → `number, open, moving, locked, code`; `open()`, `close()`, `lock()`, `unlock([code])`, `setCode(new [, old])`, `checkCode(code)`, `setAlarm(bool)` |
+| `alarm_light` | `setLit(bool)`, `isLit()` |
+| `water_purifier` | `getStatus()` |
+| `grid_storage`, `electricity_meter`, `power_diode` (Gridworks) | `getStored()` / `getStatus()` / `getPower()`; `getNetwork()` on the first two |
+| `fission_reactor` (controller, console, annunciator, core map) | `getStatus()`, `scram()`, `reset()`, `setPower(watts)` |
+| `radio` (Ham Radio) | `getStatus()`, `setOn(bool)`, `setFrequency(hz)`, `setMode(name)`, `setPower(watts)`, `setStation(name)`, `setOnAir(bool)`, `setMessage(text [, seconds])`, `getLog()` |
 
 ## Building from source
 

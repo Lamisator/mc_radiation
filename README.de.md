@@ -106,7 +106,10 @@ Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden eine
 
 - **Immer dabei:** ein Vorraum, das Zahnradtor mit seiner Nummer, Konsolen und Alarmleuchten und dahinter der Torraum.
 - **Nach Wahl:** Atrium, Generatorraum, Aufseherbüro, Cafeteria, Krankenstation, Wasserwerk, Hydroponik, Lager, Sicherheit mit Zelle, Klassenzimmer, Werkstatt, Freizeitraum und bis zu vier Quartiere. Mit Atrium liegt das Aufseherbüro über dem Gang, mit einem Fenster zur Halle und einer Treppe zu seiner Galerie. Jeder Raum hat ein Schild und eine Schiebetür.
-- **Tiefe:** Bei 0 beginnt der Bunker direkt vor dir, das passt in ein Bergwerk oder an einen Hang. Tiefer führt eine Treppe hinunter, bis zu 40 Blöcke. Das Menü schlägt 16 vor, wo das Gelände vor dir zu niedrig ist, um ihn zu bedecken. Mit Umschalt änderst du Nummer und Tiefe in Zehnerschritten.
+- **Tiefe:** Bei 0 beginnt der Bunker direkt vor dir, das passt in ein Bergwerk oder an einen Hang. Tiefer führt eine Treppe hinunter, bis zu 120 Blöcke (vor 1.17.0: 40), soweit die Welt tief genug ist. Das Menü schlägt 16 vor, wo das Gelände vor dir zu niedrig ist, um ihn zu bedecken. Mit Umschalt änderst du Nummer und Tiefe in Zehnerschritten.
+- **Etagen** (seit 1.17.0): bis zu vier, im Abstand von acht Blöcken. Die Räume verteilen sich von selbst darauf, und ein Treppenhaus am Ende der Gänge verbindet sie.
+- **Wendeltreppe** (seit 1.17.0, ab Tiefe 7): windet sich um einen offenen Schacht und ersetzt die gerade Treppe. Wenn es eilt, springst du in der Mitte hinunter: Unten fängt dich eine Pfütze auf.
+- **Kernreaktor** und **Funkstudio** (seit 1.17.0) mit Fission und Ham Radio sowie **Computer und Sensoren** mit CC: Tweaked, siehe unten.
 - **Möbel und Vorräte** kannst du weglassen.
 - **Abschirmung:** innen Bunkerplatten, außen eine geschlossene Hülle aus zwei Lagen Schwerbeton (vor 1.16.0 eine). Sie hält Strahlung, Druckwellen, Wasser und Lava ab, siehe unten.
 
@@ -117,6 +120,22 @@ Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden eine
 ![Das Atrium, von der Galerie gesehen](docs/img/vault_builder_atrium.jpg)
 
 ![Der Gang mit dem Hauptkabel unter dem Gitter](docs/img/vault_builder_corridor.jpg)
+
+**Kernreaktor** (seit 1.17.0, mit [Fission](https://github.com/Lamisator/fission) 1.8 und Gridworks). Eine eigene Ebene unter dem Bunker: eine Leitwarte und dahinter die Halle mit Turbine, Generator und Regalen mit 324 frischen Brennelementen. Der Kern ist nur 5×5×6 Blöcke groß, schafft 16 MW und läuft ab Werk mit 5 MW in der Automatik; er wechselt seinen Brennstoff selbst und lagert die abgebrannten Elemente in Becken und Endlagerzellen. Er springt über drei Stromdioden für den Generatorraum ein:
+
+1. Reaktor → Reservebatterien: nur was seine eigene Pumpe übrig lässt.
+2. Reserve → Pumpe: damit er nach einem Stillstand wieder anläuft.
+3. Reserve → Bunker: nur was die Lavageneratoren und ihre Batterien nicht decken. Normalerweise ist das fast nichts; fallen sie aus, trägt er den ganzen Bunker, und zurück fließt nie etwas.
+
+Nach einer Schnellabschaltung (SCRAM) setzt du ihn an der Konsole oder am Terminal zurück und gibst ihm wieder eine Leistung vor. Direkt an den Regalen machen sich die Becken mit abgebranntem Brennstoff bemerkbar (bis 0,2 rad/s): Halt dich dort nicht ohne Schutzanzug auf. In der Leitwarte liegt einer. Ab RedButton 1.13.1 schützt ein unversehrter Bunker auch seinen Reaktor vor Atomexplosionen.
+
+![Die Reaktorhalle](docs/img/vault_builder_reactor.jpg)
+
+![Die Wendeltreppe von unten](docs/img/vault_builder_spiral.jpg)
+
+**Funkstudio** (seit 1.17.0, mit [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 und Gridworks). Drei Stationen, jede mit eigenem Mast an der Oberfläche: Kurzwelle von 80 bis 10 m mit rund 800 W an einem endgespeisten Draht, 2 m und 70 cm mit rund 200 W an einer Collinear und ein UKW-Rundfunksender mit Discone. Alles ist abgestimmt und mit Strom versorgt; das Rufzeichen ist V und die Nummer des Bunkers, der Sender heißt VAULT 76 RADIO.
+
+![Das Funkstudio](docs/img/vault_builder_studio.jpg)
 
 **Was ein unversehrter Bunker aushält** (seit 1.16.0). Gemessen im Standardbunker bei geschlossenem Tor:
 
@@ -133,6 +152,27 @@ Bei offenem Tor bekommt der Torraum dahinter an diesem Nullpunkt 0,5 rad/s, wenn
 Mit 1.15 gebaute Bunker haben die dünnere Hülle; mit **Rückgängig** und **Bauen** bekommen sie die neue.
 
 **Rückgängig.** Benutz den Block noch einmal und drück **Rückgängig**: Der Bunker verschwindet, und alles ist wieder wie vorher, auch Truhen samt Inhalt. Was seither in den Bunker gekommen ist, geht verloren. Die Aufzeichnung liegt im Weltordner (`radiation/vaults`), es klappt also auch nach einem Neustart. Jeder Block baut einen Bunker; für den nächsten setzt du einen weiteren. Sind Truhen oder Maschinen im Weg, sagt es das Menü und fragt nach, bevor es sie überbaut.
+
+### Sensoren, Terminals und das Torschloss
+
+Seit 1.17.0. Vier **Sensoren** messen einmal pro Sekunde vor ihrer Vorderseite. Mit Rechtsklick liest du sie ab; Komparatoren funktionieren auch.
+
+| Sensor | Misst | Komparator |
+|---|---|---|
+| **Strahlungssensor** | Dosisleistung, ihren Höchstwert und die Verstrahlung des Bodens davor | 1 ab 0,01 rad/s, drei Stufen mehr je Faktor zehn |
+| **Wettersensor** | Temperatur, Regen, Schnee, Gewitter, Wind | 8 bei Regen, 15 bei Gewitter |
+| **Bewegungsmelder** | Spieler*innen, Monster und Tiere im Umkreis von 16 Blöcken, die er sehen kann | Zahl der Kontakte |
+| **Seismischer Sensor** | Explosionen: Stärke, Entfernung, Richtung (einen Creeper aus 64 Blöcken, Sprengköpfe von viel weiter) | doppelte Stärke, drei Sekunden lang |
+
+Mit [CC: Tweaked](https://modrinth.com/mod/cc-tweaked) sind sie Peripheriegeräte, und der **Bunker-Baumeister** verlegt ein Computernetz: Sensoren im Bunker, am Eingang und auf zwei Pfosten an der Oberfläche, eine Statustafel aus 7×3 Monitoren im Atrium und Terminals vor dem Tor, im Torraum, im Aufseherbüro, in der Sicherheit, im Generatorraum, im Studio und in der Leitwarte des Reaktors.
+
+![Ein Bunker-Terminal](docs/img/vault_terminal.jpg)
+
+![Die Statustafel im Atrium](docs/img/vault_board.jpg)
+
+Auf jedem Terminal läuft das Programm `vault` (auf Englisch). Du bedienst es mit Pfeiltasten und Eingabe oder mit der Maus: Übersicht, Tor, Strahlungssensoren, Lage an der Oberfläche, Sicherheit, Strom, Reaktor, Wasser, Funk und Ereignisprotokoll. Es läuft auf jedem Computer: `vault install overseer board` richtet einen ein, der die Übersicht auch auf seinen Monitoren zeigt, und `help vault` erklärt den Rest.
+
+**Das Tor verriegeln.** Ein Terminal kann das Tor schließen und **verriegeln**; dann öffnen es Konsolen und Redstone nicht mehr. Ist ein **Zugangscode** gesetzt, brauchst du ihn zum Entriegeln. Das Terminal vor dem Tor entriegelt nur mit diesem Code und lässt sich nicht mit Strg+T beenden. Im Kreativmodus entriegelst du ohne Code, indem du schleichst und eine Konsole benutzt. Die **automatische Verriegelung** (AUTO-SEAL, ab Werk aus) verriegelt das Tor von selbst, wenn draußen die Strahlung über die Alarmschwelle steigt oder eine schwere Explosion zu spüren ist, egal wer noch draußen ist.
 
 ### Bunker-Rezepte
 
@@ -151,6 +191,7 @@ Mit 1.15 gebaute Bunker haben die dünnere Hülle; mit **Rückgängig** und **Ba
 | Bunkertor-Rahmen ×4 | 2 Eisenbarren und 2 Obsidian, diagonal |
 | Bunker-Lichtpaneel ×2 | Eisenklumpen, Glowstone, Eisenklumpen |
 | Neonröhre ×2 | Glasscheibe, Glowstonestaub und blauer, gelber oder weißer Farbstoff |
+| Sensoren | 6 Eisenbarren an den Seiten, Glasscheibe oben, Redstone unten und in der Mitte Glowstonestaub (Strahlung), ein Kupferbarren (Wetter), eine Enderperle (Bewegung) oder eine Amethystscherbe (Seismik) |
 
 ## Beton und Abschirmung
 
@@ -611,6 +652,24 @@ Gegenstand auf dem Boden, ein Behälter auf einem Wagen): Erneuere es alle paar 
 erlischt von selbst. `contaminate(level, surface, rads)` fügt dem Feld bei `surface` (dem Luftblock über dem Boden oder dem
 Wasser dort) dauerhafte Kontamination hinzu, `contaminationAt(level, surface)` liest sie, und `wash(level, surface, radius, share)`
 wäscht sie ab. Fission 1.5.0 nutzt sie für Spaltprodukte, die herumliegen oder dort aufbewahrt werden, wo sie nicht hingehören.
+
+### Peripheriegeräte für ComputerCraft
+
+Seit 1.17.0. Schließ sie direkt oder über ein kabelgebundenes Modem an. `vault.lua` in den Ressourcen dieser Mod benutzt sie alle.
+
+| Typ | Methoden |
+|---|---|
+| alle Sensoren | `getLabel()`, `setLabel(name)`, `isOutside()`, `setOutside(bool)` |
+| `radiation_sensor` | `getRadiation()`, `getPeak()`, `getContamination()` (rad/s), `resetPeak()` |
+| `weather_sensor` | `getWeather()` → `raining, thundering, falling, temperature, windFrom, windSpeed, skyLight` |
+| `motion_sensor` | `getContacts()` → Liste aus `name, kind, distance`; `getRange()` |
+| `seismic_sensor` | `getLastEvent()` → `magnitude, distance, bearing, age`; Ereignis `seismic_event, name, magnitude, distance, bearing` |
+| `vault_door` (Tor oder Konsole) | `getStatus()` → `number, open, moving, locked, code`; `open()`, `close()`, `lock()`, `unlock([code])`, `setCode(new [, old])`, `checkCode(code)`, `setAlarm(bool)` |
+| `alarm_light` | `setLit(bool)`, `isLit()` |
+| `water_purifier` | `getStatus()` |
+| `grid_storage`, `electricity_meter`, `power_diode` (Gridworks) | `getStored()` / `getStatus()` / `getPower()`; `getNetwork()` bei den ersten beiden |
+| `fission_reactor` (controller, console, annunciator, core map) | `getStatus()`, `scram()`, `reset()`, `setPower(watts)` |
+| `radio` (Ham Radio) | `getStatus()`, `setOn(bool)`, `setFrequency(hz)`, `setMode(name)`, `setPower(watts)`, `setStation(name)`, `setOnAir(bool)`, `setMessage(text [, seconds])`, `getLog()` |
 
 ## Aus dem Quellcode bauen
 

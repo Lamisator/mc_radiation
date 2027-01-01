@@ -118,6 +118,7 @@ public final class VaultBlocks {
 
 	public static void addToTab(CreativeModeTab.Output output) {
 		TAB_ITEMS.forEach(output::accept);
+		dev.radiation.sensor.Sensors.addToTab(output);
 	}
 
 	private static SoundEvent sound(String name) {

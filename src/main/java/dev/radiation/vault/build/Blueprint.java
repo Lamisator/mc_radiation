@@ -6,6 +6,7 @@ import dev.radiation.registry.ModRegistry;
 import dev.radiation.vault.VaultBlocks;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
@@ -36,6 +37,8 @@ final class Blueprint {
 	static final int FITTING = 2;
 	static final int GRID = 3;
 	static final int LAST = 4;
+	/** Computers, once everything they look at is there. */
+	static final int START = 5;
 	/** Layers of heavy concrete around the panels: each lets 3 % of the radiation through. */
 	static final int HULL_LAYERS = 2;
 
@@ -85,12 +88,20 @@ final class Blueprint {
 	final List<String> unknown = new ArrayList<>();
 	/** Whether Gridworks is there for the wiring. */
 	final boolean grid;
+	/** Whether ComputerCraft is there and wanted. */
+	final boolean computers;
+	/** The first height above the world. */
+	final int maxY;
 	final BlockPos builder;
 	private final Direction forward;
+	/** Whether the shaft of a spiral staircase starts right at the builder: under the ground its hull reaches behind it. */
+	boolean behind;
 
-	Blueprint(HolderLookup.Provider registries, boolean grid, BlockPos builder, Direction forward) {
+	Blueprint(HolderLookup.Provider registries, boolean grid, boolean computers, int maxY, BlockPos builder, Direction forward) {
 		this.lookup = registries.lookupOrThrow(Registries.BLOCK);
 		this.grid = grid;
+		this.computers = computers;
+		this.maxY = maxY;
 		this.builder = builder;
 		this.forward = forward;
 	}
@@ -124,7 +135,16 @@ final class Blueprint {
 		if (old != null && old.stage >= GRID && stage < GRID) {
 			return;      // the wiring comes first
 		}
+		if (old != null && old.stage >= GRID && mod(old.state) != mod(s)) {
+			this.unknown.add(s + " replaces " + old.state);
+			RadiationMod.LOGGER.warn("Vault builder: {} replaces {} at {}", s, old.state, p.toShortString());
+		}
 		this.cells.put(p.immutable(), new Cell(s, stage, after));
+	}
+
+	/** Wires of different mods must not cut each other. */
+	private static String mod(BlockState s) {
+		return BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().intern();
 	}
 
 	void solid(BlockPos p, Block b) {
@@ -161,7 +181,35 @@ final class Blueprint {
 		}
 	}
 
+	/** Something of another mod that belongs to the wiring. */
+	void wired(Frame f, int u, int y, int v, String spec, int stage, @Nullable Consumer<BlockEntity> after) {
+		BlockState s = this.state(f, spec);
+		if (!s.isAir()) {
+			this.set(f.at(u, y, v), s, stage, after);
+		}
+	}
+
+	/** Network cable. */
+	void net(Frame f, int u, int y, int v) {
+		Cell old = this.cells.get(f.at(u, y, v));
+		if (this.computers && (old == null || old.stage < GRID || mod(old.state) != "computercraft")) {
+			this.wired(f, u, y, v, "computercraft:cable[cable=true]", GRID, null);
+		}
+	}
+
+	/** A modem as large as a block, which also leads on to other modems and cables; {@code peripherals}: it connects what it touches. */
+	void modem(Frame f, int u, int y, int v, boolean peripherals) {
+		if (this.computers) {
+			this.wired(f, u, y, v, "computercraft:wired_modem_full[peripheral=" + peripherals + "]", LAST, null);
+		}
+	}
+
 	// ------------------------------------------------------------------ space
+
+	/** Nothing is walled in around this cell: it is at the surface. */
+	void expose(BlockPos p) {
+		this.open.add(p);
+	}
 
 	/** Empties a box that gets panels all around. */
 	void room(Frame f, int u0, int y0, int v0, int u1, int y1, int v1, Style style) {
@@ -232,9 +280,12 @@ final class Blueprint {
 		}
 	}
 
-	/** Whether a position lies beyond the builder block: nothing is walled in beside or behind it. */
+	/** Whether a position lies beyond the builder block: nothing is walled in beside or behind it, above the ground. */
 	private boolean inFront(BlockPos p) {
 		Vec3i d = p.subtract(this.builder);
+		if (this.behind && d.getY() <= -3) {
+			return true;
+		}
 		return d.getX() * this.forward.getStepX() + d.getZ() * this.forward.getStepZ() >= 1;
 	}
 

@@ -59,7 +59,7 @@ public class VaultAlarmLightBlock extends BaseEntityBlock {
 	}
 
 	/** Switches every alarm light within {@link #RANGE} blocks of a vault door on or off. */
-	static void setNearby(Level level, BlockPos door, boolean lit) {
+	public static void setNearby(Level level, BlockPos door, boolean lit) {
 		for (BlockPos p : BlockPos.betweenClosed(door.offset(-RANGE, -RANGE, -RANGE), door.offset(RANGE, RANGE, RANGE))) {
 			BlockState s = level.getBlockState(p);
 			if (s.getBlock() instanceof VaultAlarmLightBlock && s.getValue(LIT) != lit) {

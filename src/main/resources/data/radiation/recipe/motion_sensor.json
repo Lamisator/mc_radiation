@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "G": "minecraft:glass_pane",
+    "R": "minecraft:redstone",
+    "P": "minecraft:ender_pearl"
+  },
+  "pattern": [
+    "IGI",
+    "IPI",
+    "IRI"
+  ],
+  "result": {
+    "id": "radiation:motion_sensor"
+  }
+}

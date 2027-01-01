@@ -18,33 +18,47 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.storage.TagValueInput;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 
 /**
  * Turns a {@link VaultPlan} into blocks: the way down, the entrance with its cog door, the gear room, atrium, corridor,
  * rooms, and the wiring. A 100 A cable runs in a duct under the floor along the whole vault; every room has a branch
- * that comes up through the floor into a breaker beside the door, and wall cables from there to the lamps.
+ * that comes up through the floor into a breaker beside the door, and wall cables from there to the lamps. Further floors
+ * lie under the corridor with its rooms, joined by a stairwell at the far end; the reactor ({@link VaultReactor}) is the lowest.
  */
 final class VaultArchitect {
 	private static final String CONDUIT = "wall_passthrough[axis=y,cable=power_cable,clad=true]";
-	private static final String MAIN_CABLE = "lv_underground_cable";
+	static final String MAIN_CABLE = "lv_underground_cable";
 
-	private final Blueprint b;
-	private final VaultPlan plan;
+	final Blueprint b;
+	final VaultPlan plan;
 	private final HolderLookup.Provider registries;
 	/** At the builder block's column, on the vault's floor, looking into the vault: u is z, v is x. */
 	private final Frame main;
+	/** Quarters so far, for the numbers on their doors. */
+	private int quarters;
 
-	private VaultArchitect(HolderLookup.Provider registries, boolean grid, BlockPos builder, Direction forward, VaultPlan plan) {
-		this.b = new Blueprint(registries, grid, builder, forward);
+	private final ToIntFunction<BlockPos> surface;
+	private final @Nullable VaultNetwork network;
+
+	private VaultArchitect(HolderLookup.Provider registries, boolean grid, int maxY, ToIntFunction<BlockPos> surface, BlockPos builder, Direction forward, VaultPlan plan) {
+		this.b = new Blueprint(registries, grid, plan.computers(), maxY, builder, forward);
+		this.surface = surface;
 		this.plan = plan;
 		this.registries = registries;
 		this.main = new Frame(builder.below(plan.depth()), forward);
+		this.network = plan.computers() ? new VaultNetwork(this, surface) : null;
 	}
 
-	static Blueprint draw(HolderLookup.Provider registries, boolean grid, BlockPos builder, Direction forward, VaultPlan plan) {
-		VaultArchitect a = new VaultArchitect(registries, grid, builder, forward, plan);
+	/** @param surface the first free height above the ground at a position, for what stands outside */
+	static Blueprint draw(HolderLookup.Provider registries, boolean grid, int maxY, ToIntFunction<BlockPos> surface, BlockPos builder, Direction forward, VaultPlan plan) {
+		VaultArchitect a = new VaultArchitect(registries, grid, maxY, surface, builder, forward, plan);
 		a.entrance();
 		a.gearRoom();
 		if (plan.has(Room.ATRIUM)) {
@@ -54,19 +68,39 @@ final class VaultArchitect {
 		if (plan.officeUpstairs()) {
 			a.officeUpstairs();
 		}
-		a.corridor();
+		for (int floor = 0; floor < plan.usedFloors(); floor++) {
+			a.corridor(floor);
+		}
+		if (plan.stairs()) {
+			a.stairwell();
+		}
+		if (plan.reactor()) {
+			VaultReactor reactor = new VaultReactor(a, a.floor(plan.usedFloors()));
+			reactor.draw();
+			if (a.network != null) {
+				a.network.reactor(reactor.frame());
+			}
+		}
+		if (a.network != null) {
+			a.network.draw();
+		}
 		a.b.hull();
 		return a.b;
 	}
 
-	private boolean furnished() {
+	/** Like {@link #main}, on a floor further down. */
+	Frame floor(int n) {
+		return new Frame(this.main.at(0, -VaultPlan.PITCH * n, 0), this.main.in());
+	}
+
+	boolean furnished() {
 		return this.plan.furnished();
 	}
 
 	// ------------------------------------------------------------------ helpers
 
 	/** Sets fields of a block entity from the data it would save. */
-	private Consumer<BlockEntity> data(CompoundTag tag) {
+	Consumer<BlockEntity> data(CompoundTag tag) {
 		return be -> {
 			CompoundTag all = be.saveWithoutMetadata(this.registries);
 			all.merge(tag);
@@ -74,13 +108,13 @@ final class VaultArchitect {
 		};
 	}
 
-	private Consumer<BlockEntity> cladding(String block) {
+	Consumer<BlockEntity> cladding(String block) {
 		CompoundTag tag = new CompoundTag();
 		tag.put("cladding", NbtUtils.writeBlockState(this.b.state(this.main, "radiation:" + block)));
 		return this.data(tag);
 	}
 
-	private void sign(Frame f, int u, int y, int v, String facing, Component... lines) {
+	void sign(Frame f, int u, int y, int v, String facing, Component... lines) {
 		this.b.put(f, u, y, v, "minecraft:birch_wall_sign[facing=" + facing + "]", be -> {
 			if (be instanceof SignBlockEntity sign) {
 				sign.updateText(t -> {
@@ -95,7 +129,7 @@ final class VaultArchitect {
 		});
 	}
 
-	private void slidingDoor(Frame f, int u, int v) {
+	void slidingDoor(Frame f, int u, int v) {
 		this.b.put(f, u, 0, v, "radiation:vault_sliding_door[facing={in},half=lower]");
 		this.b.put(f, u, 1, v, "radiation:vault_sliding_door[facing={in},half=upper]");
 	}
@@ -105,7 +139,7 @@ final class VaultArchitect {
 	}
 
 	/** A lamp on Gridworks power, or one that always shines without the mod. */
-	private void lamp(Frame f, int u, int y, int v, String facing) {
+	void lamp(Frame f, int u, int y, int v, String facing) {
 		if (this.b.grid) {
 			this.b.wire(f, u, y, v, "light_panel[facing=" + facing + "]");
 		} else {
@@ -114,7 +148,7 @@ final class VaultArchitect {
 	}
 
 	/** A conduit from the floor at the wall a frame starts at, the breaker on top of it, and wall cable up to the ceiling. */
-	private void riser(Frame f, int v, int height) {
+	void riser(Frame f, int v, int height) {
 		this.b.wire(f, 0, -1, v, CONDUIT, Blueprint.GRID, this.cladding("vault_floor"));
 		this.b.wire(f, 0, 0, v, CONDUIT, Blueprint.GRID, this.cladding("vault_wall_pipes"));
 		this.b.wire(f, 0, 1, v, "breaker[facing={in},setting=1,left=false,right=false,up=true,down=true]", Blueprint.LAST, null);
@@ -124,22 +158,22 @@ final class VaultArchitect {
 	}
 
 	/** Ceiling cable from u0 to u1 along a line of the same v. */
-	private void along(Frame f, int y, int v, int u0, int u1) {
+	void along(Frame f, int y, int v, int u0, int u1) {
 		for (int u = u0; u <= u1; u++) {
 			this.cable(f, u, y, v, "down");
 		}
 	}
 
-	private void across(Frame f, int y, int u, int v0, int v1) {
+	void across(Frame f, int y, int u, int v0, int v1) {
 		for (int v = Math.min(v0, v1); v <= Math.max(v0, v1); v++) {
 			this.cable(f, u, y, v, "down");
 		}
 	}
 
 	/** The branch under the floor, from the main cable to below (z, x). */
-	private void branch(int z, int x) {
+	void branch(Frame m, int z, int x) {
 		for (int i = 1; i <= Math.abs(x); i++) {
-			this.b.wire(this.main, z, -2, i * Integer.signum(x), "power_cable");
+			this.b.wire(m, z, -2, i * Integer.signum(x), "power_cable");
 		}
 	}
 
@@ -157,17 +191,10 @@ final class VaultArchitect {
 				this.b.solid(top.at(z, -1, x), z == 1 ? VaultBlocks.VAULT_HAZARD : VaultBlocks.VAULT_FLOOR);
 			}
 		}
-		for (int i = 0; i < depth; i++) {
-			this.b.room(top, 2 + i, -i, -1, 2 + i, 3 - i, 1, Style.TUNNEL);
-			for (int x = -1; x <= 1; x++) {
-				this.b.put(top, 2 + i, -1 - i, x, "minecraft:light_gray_concrete_stairs[facing={out}]");
-			}
-			if (i % 5 == 2) {
-				this.b.put(top, 2 + i, 2 - i, -1, "radiation:vault_light_panel[facing={r}]");
-				this.b.put(top, 2 + i, 2 - i, 1, "radiation:vault_light_panel[facing={l}]");
-			}
-		}
-		if (depth > 0) {
+		if (this.plan.spiral()) {
+			this.spiral(top);
+		} else if (depth > 0) {
+			this.tunnel(top);
 			this.b.room(m, 2 + depth, 0, -1, 2 + depth, 3, 1, Style.TUNNEL);
 		}
 
@@ -202,12 +229,80 @@ final class VaultArchitect {
 		this.sign(m, zd - 1, 2, -4, "{out}", Component.translatable("vault.radiation.sign.vault", this.plan.number()));
 		// its lamps hang on the vault's wiring; the breaker is on the right
 		Frame w = m.to(zd - 4, 0, 4, m.right().getOpposite());
-		this.branch(zd - 4, 4);
+		this.branch(m, zd - 4, 4);
 		this.riser(w, 0, 6);
 		this.along(w, 5, 0, 1, 7);
 		for (int u : new int[]{2, 6}) {
 			this.lamp(w, u, 5, -1, "down");
 			this.lamp(w, u, 5, 1, "down");
+		}
+	}
+
+	/** Straight stairs, one step per block. */
+	private void tunnel(Frame top) {
+		for (int i = 0; i < this.plan.depth(); i++) {
+			this.b.room(top, 2 + i, -i, -1, 2 + i, 3 - i, 1, Style.TUNNEL);
+			for (int x = -1; x <= 1; x++) {
+				this.b.put(top, 2 + i, -1 - i, x, "minecraft:light_gray_concrete_stairs[facing={out}]");
+			}
+			if (i % 5 == 2) {
+				this.b.put(top, 2 + i, 2 - i, -1, "radiation:vault_light_panel[facing={r}]");
+				this.b.put(top, 2 + i, 2 - i, 1, "radiation:vault_light_panel[facing={l}]");
+			}
+		}
+	}
+
+	/**
+	 * A round shaft, seven across, with a staircase of half steps along its wall, two wide. Its middle, three by three, is
+	 * open from top to bottom, over a puddle: who is in a hurry jumps. The stairs start at the near side, turn to the right
+	 * and arrive at the far side, where the way to the vault door goes on; so they make whole turns and a half.
+	 */
+	private void spiral(Frame top) {
+		int depth = this.plan.depth();
+		int middle = 5;
+		double landing = Math.toRadians(50);
+		int turns = 1;
+		while (depth * 2 * Math.PI / ((turns + 0.5) * 2 * Math.PI - 2 * landing) > 6.5) {
+			turns++;
+		}
+		double total = (turns + 0.5) * 2 * Math.PI;
+		this.b.behind = true;
+		Set<BlockPos> steps = new HashSet<>();
+		for (int x = -3; x <= 3; x++) {
+			for (int dz = -3; dz <= 3; dz++) {
+				if (Math.abs(x) == 3 && Math.abs(dz) == 3) {
+					continue;
+				}
+				this.b.room(top, middle + dz, -depth, x, middle + dz, 3, x, Style.TUNNEL);
+				if (Math.abs(x) < 2 && Math.abs(dz) < 2) {
+					this.b.put(top, middle + dz, -depth - 1, x, "minecraft:water");
+					continue;
+				}
+				double angle = Math.atan2(x, -dz);
+				for (int k = 0; k <= turns; k++) {
+					double a = angle + k * 2 * Math.PI;
+					if (a < -landing || a > total - landing) {
+						continue;
+					}
+					// half blocks down from the top
+					int down = (int) Math.ceil(Math.max(0, a - landing) / (total - 2 * landing) * 2 * depth);
+					if (down < 2 * depth) {
+						int y = -down / 2 - 1;
+						this.b.put(top, middle + dz, y, x, "minecraft:light_gray_concrete_slab[type=" + (down % 2 == 0 ? "top" : "bottom") + "]");
+						steps.add(top.at(middle + dz, y, x));
+					}
+				}
+			}
+		}
+		// the landing ends here, over the first turn
+		this.b.put(top, middle - 2, 0, -2, "minecraft:iron_bars");
+		for (int quarter = 1; quarter * Math.PI / 2 < total - landing; quarter++) {
+			int y = (int) Math.ceil(-(quarter * Math.PI / 2 - landing) / (total - 2 * landing) * depth) + 2;
+			int dz = new int[]{-3, 0, 3, 0}[quarter % 4];
+			int x = new int[]{0, 3, 0, -3}[quarter % 4];
+			if (!steps.contains(top.at(middle + dz, y, x))) {
+				this.b.put(top, middle + dz, y, x, "radiation:vault_light_panel[facing=" + new String[]{"{in}", "{l}", "{out}", "{r}"}[quarter % 4] + "]");
+			}
 		}
 	}
 
@@ -220,7 +315,7 @@ final class VaultArchitect {
 			this.b.solid(m.at(zd + 1, -1, x), VaultBlocks.VAULT_HAZARD);
 		}
 		Frame f = m.to(back, 0, 0, m.in().getOpposite());
-		this.branch(back, 7);
+		this.branch(m, back, 7);
 		this.riser(f, -7, 7);
 		this.along(f, 6, -7, 1, 5);
 		this.across(f, 6, 1, -6, 7);
@@ -242,7 +337,7 @@ final class VaultArchitect {
 			}
 			this.b.put(f, 0, 1, 7, "minecraft:barrel[facing={in}]");
 		}
-		if (!this.plan.has(Room.ATRIUM) && this.plan.sideRooms().isEmpty()) {
+		if (!this.plan.has(Room.ATRIUM) && !this.plan.corridor()) {
 			return;
 		}
 		this.wallDoors(this.plan.gearWallZ());
@@ -257,10 +352,53 @@ final class VaultArchitect {
 	}
 
 	private void trunk() {
-		int end = this.plan.sideRooms().isEmpty() ? this.plan.officeUpstairs() ? this.plan.corridorWallZ() + 1
-				: this.plan.has(Room.ATRIUM) ? this.plan.gearWallZ() + 1 : this.plan.gearWallZ() - 1 : this.plan.endZ() - 1;
+		int zw = this.plan.corridorWallZ();
+		int ze = this.plan.corridorEndZ();
+		int end = this.plan.corridor() ? ze - 1 : this.plan.officeUpstairs() ? zw + 1 : this.plan.has(Room.ATRIUM) ? this.plan.gearWallZ() + 1 : this.plan.gearWallZ() - 1;
 		for (int z = this.plan.doorZ() - 4; z <= end; z++) {
 			this.b.wire(this.main, z, -2, 0, MAIN_CABLE);
+		}
+		// down to the other floors, in the concrete before their corridors begin
+		int levels = this.plan.levels();
+		for (int y = -3; y >= -2 - VaultPlan.PITCH * (levels - 1); y--) {
+			this.b.wire(this.main, zw - 1, y, 0, MAIN_CABLE);
+		}
+		for (int floor = 1; floor < levels; floor++) {
+			for (int z = zw; z <= end; z++) {
+				this.b.wire(this.floor(floor), z, -2, 0, MAIN_CABLE);
+			}
+		}
+	}
+
+	/**
+	 * Two flights of four steps between one floor and the next, side by side, with a landing halfway: down on the right,
+	 * back on the left. It starts behind the corridors. Its lamps need no power: this is the way out.
+	 */
+	private void stairwell() {
+		int ze = this.plan.corridorEndZ();
+		int levels = this.plan.levels();
+		for (int floor = 0; floor < levels; floor++) {
+			Frame m = this.floor(floor);
+			this.b.room(m, ze, 0, 0, ze, 1, 1, Style.PLAIN);
+			this.slidingDoor(m, ze, 0);
+			this.slidingDoor(m, ze, 1);
+			this.b.room(m, ze + 1, 0, -2, ze + 2, 3, 2, Style.PLAIN);
+			this.b.put(m, ze + 1, 3, 0, "radiation:vault_light_panel[facing=down]");
+			this.sign(m, ze + 1, 1, -1, "{in}", floor == this.plan.usedFloors() ? Component.translatable(Room.REACTOR.key())
+					: Component.translatable("vault.radiation.sign.floor", floor + 1));
+			if (floor == levels - 1) {
+				break;
+			}
+			for (int i = 0; i < 4; i++) {
+				this.b.room(m, ze + 3 + i, -i, 1, ze + 3 + i, 3 - i, 2, Style.PLAIN);
+				this.b.room(m, ze + 6 - i, -4 - i, -2, ze + 6 - i, -1 - i, -1, Style.PLAIN);
+				for (int x = 1; x <= 2; x++) {
+					this.b.put(m, ze + 3 + i, -1 - i, x, "minecraft:light_gray_concrete_stairs[facing={out}]");
+					this.b.put(m, ze + 6 - i, -5 - i, -x, "minecraft:light_gray_concrete_stairs[facing={in}]");
+				}
+			}
+			this.b.room(m, ze + 7, -4, -2, ze + 8, -1, 2, Style.PLAIN);
+			this.b.put(m, ze + 8, -1, 0, "radiation:vault_light_panel[facing=down]");
 		}
 	}
 
@@ -269,7 +407,7 @@ final class VaultArchitect {
 	private void atrium() {
 		Frame f = this.main.to(this.plan.gearWallZ() + 1, 0, 0, this.main.in());
 		this.b.room(f, 0, 0, -8, 14, 10, 8, Style.PLAIN);
-		this.branch(this.plan.gearWallZ() + 1, 6);
+		this.branch(this.main, this.plan.gearWallZ() + 1, 6);
 		this.riser(f, 6, 11);
 		// ceiling
 		this.along(f, 10, 6, 1, 12);
@@ -281,6 +419,7 @@ final class VaultArchitect {
 				this.lamp(f, u, 10, v, "down");
 			}
 		}
+		this.lamp(f, 2, 10, -7, "down");      // for the corner beside the stairs
 		// right-hand wall, and from it under the gallery
 		this.cable(f, 0, 4, 7, "{in}");
 		this.cable(f, 0, 4, 8, "{in}");
@@ -313,7 +452,7 @@ final class VaultArchitect {
 				}
 			}
 		}
-		if (!this.plan.sideRooms().isEmpty()) {
+		if (this.plan.corridor()) {
 			this.b.room(this.main, this.plan.corridorWallZ(), 0, -1, this.plan.corridorWallZ(), 2, 1, Style.PLAIN);
 		}
 		if (this.furnished()) {
@@ -325,7 +464,7 @@ final class VaultArchitect {
 		int zw = this.plan.corridorWallZ();
 		Frame f = this.main.to(zw + 1, 6, 0, this.main.in());
 		// the conduit comes up through a corner of the first room on the right
-		this.branch(zw + 1, 5);
+		this.branch(this.main, zw + 1, 5);
 		for (int y = -7; y <= -2; y++) {
 			this.b.wire(f, 0, y, 5, CONDUIT, Blueprint.GRID, this.cladding(y == -7 ? "vault_floor" : y == -2 ? "vault_wall" : "vault_wall_pipes"));
 		}
@@ -353,21 +492,22 @@ final class VaultArchitect {
 
 	// ------------------------------------------------------------------ corridor and rooms
 
-	private void corridor() {
-		List<Room> side = this.plan.sideRooms();
-		if (side.isEmpty()) {
+	private void corridor(int floor) {
+		if (!this.plan.corridor()) {
 			return;
 		}
+		Frame m = this.floor(floor);
+		List<Room> side = this.plan.sideRooms(floor);
 		int zw = this.plan.corridorWallZ();
-		int last = zw + 10 * ((side.size() + 1) / 2) - 1;
-		this.b.room(this.main, zw + 1, 0, -1, last, 3, 1, Style.PLAIN);
+		int last = this.plan.corridorEndZ() - 1;
+		this.b.room(m, zw + 1, 0, -1, last, 3, 1, Style.PLAIN);
 		if (this.b.grid) {
 			for (int z = zw + 1; z <= last; z++) {
-				this.b.put(this.main, z, -1, 0, "radiation:vault_grate");
+				this.b.put(m, z, -1, 0, "radiation:vault_grate");
 			}
 		}
-		Frame f = this.main.to(last, 0, 0, this.main.in().getOpposite());
-		this.branch(last, -1);
+		Frame f = m.to(last, 0, 0, m.in().getOpposite());
+		this.branch(m, last, -1);
 		this.riser(f, 1, 4);
 		this.along(f, 3, 1, 1, last - zw - 1);
 		for (int u = 2; u <= last - zw - 1; u += 5) {
@@ -377,16 +517,14 @@ final class VaultArchitect {
 				this.lamp(f, u, 3, 0, "down");
 			}
 		}
-		int quarters = 0;
 		for (int i = 0; i < side.size(); i++) {
 			boolean right = i % 2 == 0;
 			Room r = side.get(i);
-			this.sideRoom(r, zw + 5 + 10 * (i / 2), right, r == Room.QUARTERS && this.plan.quarters() > 1 ? ++quarters : 0);
+			this.sideRoom(m, r, zw + 5 + 10 * (i / 2), right, r == Room.QUARTERS && this.plan.quarters() > 1 ? ++this.quarters : 0);
 		}
 	}
 
-	private void sideRoom(Room r, int z, boolean right, int number) {
-		Frame m = this.main;
+	private void sideRoom(Frame m, Room r, int z, boolean right, int number) {
 		Frame f = m.to(z, 0, right ? 3 : -3, right ? m.right() : m.right().getOpposite());
 		this.b.room(f, 0, 0, -4, 8, 3, 4, r == Room.POWER || r == Room.WATER || r == Room.WORKSHOP ? Style.TECHNICAL : Style.PLAIN);
 		this.b.room(f, -1, 0, 0, -1, 1, 0, Style.PLAIN);
@@ -398,7 +536,7 @@ final class VaultArchitect {
 			this.sign(f, -2, 1, 1, "{out}", name);
 		}
 		// light: the breaker beside the door works as the room's main switch
-		this.branch(z + (right ? -2 : 2), right ? 3 : -3);
+		this.branch(m, z + (right ? -2 : 2), right ? 3 : -3);
 		this.riser(f, 2, 4);
 		this.along(f, 3, 2, 1, 6);
 		for (int u : new int[]{2, 6}) {
@@ -410,10 +548,18 @@ final class VaultArchitect {
 			case POWER -> this.powerRoom(f, z, right);
 			case WATER -> this.waterPlant(f);
 			case HYDROPONICS -> VaultFurniture.hydroponics(this.b, f);
+			case STUDIO -> new VaultStudio(this, f, this.surface).draw(m, z, right);
 			default -> {
 				if (this.furnished()) {
 					VaultFurniture.furnish(this.b, f, r);
 				}
+			}
+		}
+		if (this.network != null) {
+			if (r == Room.STUDIO) {
+				this.network.studio(m, f);
+			} else {
+				this.network.sideRoom(m, f, r);
 			}
 		}
 	}

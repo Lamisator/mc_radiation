@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radiation:block/seismic_sensor"
+    },
+    "facing=east": {
+      "model": "radiation:block/seismic_sensor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radiation:block/seismic_sensor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radiation:block/seismic_sensor",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radiation:block/seismic_sensor",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radiation:block/seismic_sensor",
+      "x": 90
+    }
+  }
+}

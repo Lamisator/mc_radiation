@@ -8,7 +8,8 @@
 		"PlayerThirstMixin",
 		"RecipeContaminationMixin$Shaped",
 		"RecipeContaminationMixin$Shapeless",
-		"RecipeContaminationMixin$Single"
+		"RecipeContaminationMixin$Single",
+		"ServerExplosionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

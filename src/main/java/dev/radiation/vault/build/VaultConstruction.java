@@ -1,6 +1,7 @@
 package dev.radiation.vault.build;
 
 import dev.radiation.RadiationMod;
+import dev.radiation.computer.Computers;
 import dev.radiation.network.VaultBuilderStatePayload;
 import dev.radiation.vault.VaultBuilderBlock;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -64,6 +65,22 @@ public final class VaultConstruction {
 		return FabricLoader.getInstance().isModLoaded("gridworks");
 	}
 
+	/** The reactor needs the grid as well, which Fission depends on anyway. */
+	private static boolean fission() {
+		return gridworks() && FabricLoader.getInstance().isModLoaded("fission");
+	}
+
+	private static boolean hamradio() {
+		return FabricLoader.getInstance().isModLoaded("hamradio");
+	}
+
+	/** Without what this game has no blocks for. */
+	private static VaultPlan possible(VaultPlan plan) {
+		VaultPlan p = fission() ? plan : plan.without(VaultPlan.Room.REACTOR);
+		p = hamradio() ? p : p.without(VaultPlan.Room.STUDIO);
+		return p.withComputers(p.computers() && Computers.available());
+	}
+
 	private static Path file(ServerLevel level, BlockPos builder) {
 		String dim = level.dimension().identifier().toString().replaceAll("[^a-z0-9_.-]", "_");
 		return level.getServer().getWorldPath(LevelResource.ROOT).resolve("radiation").resolve("vaults")
@@ -79,32 +96,45 @@ public final class VaultConstruction {
 		return null;
 	}
 
-	/** How far down a vault can go here; negative if there is no room even at this level. */
-	private static int maxDepth(ServerLevel level, BlockPos builder) {
-		// floor, duct and hull below the vault
-		return Math.min(VaultPlan.MAX_DEPTH, builder.getY() - 2 - Blueprint.HULL_LAYERS - level.getMinY());
+	/** Blocks between the builder and the bottom of the world. */
+	private static int room(ServerLevel level, BlockPos builder) {
+		return builder.getY() - level.getMinY();
 	}
 
-	/** At this level inside a mountain or a mine, else deep enough to be covered. */
-	private static int suggestedDepth(ServerLevel level, BlockPos builder, Direction forward) {
+	/** The first free height above the ground; loads the chunk, whose height would otherwise read as the bottom of the world. */
+	private static int surface(ServerLevel level, BlockPos p) {
+		level.getChunk(p);
+		return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
+	}
+
+	/** At this level inside a mountain or a mine, else deep enough to be covered; on two floors if they fit. */
+	private static VaultPlan suggested(ServerLevel level, BlockPos builder, Direction forward) {
 		BlockPos p = builder.relative(forward, 24);
-		int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ());
-		int max = maxDepth(level, builder);
-		return surface >= builder.getY() + 10 || max < 14 ? 0 : Math.min(16, max);
+		int surface = surface(level, p);
+		// the network cable takes one layer more: right above bedrock there is none
+		VaultPlan one = VaultPlan.standard(0).withComputers(Computers.available());
+		one = one.maxDepth(room(level, builder)) < 0 ? one.withComputers(false) : one;
+		VaultPlan two = new VaultPlan(one.number(), 0, 2, false, one.quarters(), one.furnished(), one.computers(), one.rooms());
+		boolean covered = surface >= builder.getY() + 10;
+		VaultPlan plan = two.maxDepth(room(level, builder)) >= (covered ? 0 : 16) ? two : one;
+		int max = plan.maxDepth(room(level, builder));
+		int depth = covered || max < 14 ? 0 : Math.min(16, max);
+		return new VaultPlan(plan.number(), depth, plan.floors(), false, plan.quarters(), plan.furnished(), plan.computers(), plan.rooms());
 	}
 
 	// ------------------------------------------------------------------ the menu
 
 	public static void openMenu(ServerPlayer player, ServerLevel level, BlockPos builder) {
-		send(player, level, builder, VaultPlan.standard(suggestedDepth(level, builder, VaultBuilderBlock.forward(level.getBlockState(builder)))), 0);
+		send(player, level, builder, suggested(level, builder, VaultBuilderBlock.forward(level.getBlockState(builder))), 0);
 	}
 
 	private static void send(ServerPlayer player, ServerLevel level, BlockPos builder, VaultPlan plan, int inTheWay) {
-		ServerPlayNetworking.send(player, new VaultBuilderStatePayload(builder, plan, maxDepth(level, builder), gridworks(), Files.exists(file(level, builder)), inTheWay));
+		ServerPlayNetworking.send(player, new VaultBuilderStatePayload(builder, plan, room(level, builder), gridworks(), fission(), hamradio(), Computers.available(), Files.exists(file(level, builder)), inTheWay));
 	}
 
 	/** Starts building or undoing, on request from the menu. */
-	public static void request(ServerPlayer player, BlockPos builder, VaultPlan plan, boolean undo, boolean force) {
+	public static void request(ServerPlayer player, BlockPos builder, VaultPlan wanted, boolean undo, boolean force) {
+		VaultPlan plan = possible(wanted);
 		ServerLevel level = player.level();
 		if (!allowed(player) || player.blockPosition().distSqr(builder) > 64 || !(level.getBlockState(builder).getBlock() instanceof VaultBuilderBlock)) {
 			return;
@@ -130,7 +160,7 @@ public final class VaultConstruction {
 			tell(player, "built_already", ChatFormatting.RED);
 			return;
 		}
-		if (plan.depth() > maxDepth(level, builder) || builder.getY() - plan.depth() + plan.height() > level.getMaxY()) {
+		if (plan.depth() > plan.maxDepth(room(level, builder)) || builder.getY() - plan.depth() + plan.height() > level.getMaxY()) {
 			tell(player, "no_room", ChatFormatting.RED);
 			return;
 		}
@@ -142,6 +172,10 @@ public final class VaultConstruction {
 	}
 
 	// ------------------------------------------------------------------ running
+
+	public static boolean idle() {
+		return JOBS.isEmpty();
+	}
 
 	public static void tick(MinecraftServer server) {
 		if (JOBS.isEmpty()) {
@@ -220,7 +254,13 @@ public final class VaultConstruction {
 		}
 	}
 
+	private static final java.util.function.Predicate<BlockState> MODEM = s -> BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals("computercraft:wired_modem_full");
+
 	private record Placement(BlockPos pos, Blueprint.Cell cell) {
+		/** Modems as large as a block stand in for walls and floors, so they come right after those: other things hang on them. */
+		int order() {
+			return 2 * (MODEM.test(this.cell.state()) ? Blueprint.AIR : this.cell.stage()) + (MODEM.test(this.cell.state()) ? 1 : 0);
+		}
 	}
 
 	/** Empties a cell before anything around it is fitted, so that nothing that stood there falls off. */
@@ -240,14 +280,15 @@ public final class VaultConstruction {
 			super(level, builder, player, file);
 			this.plan = plan;
 			this.force = force;
-			this.blueprint = VaultArchitect.draw(level.registryAccess(), gridworks(), builder, VaultBuilderBlock.forward(level.getBlockState(builder)), plan);
+			this.blueprint = VaultArchitect.draw(level.registryAccess(), gridworks(), level.getMaxY() + 1,
+					p -> surface(level, p), builder, VaultBuilderBlock.forward(level.getBlockState(builder)), plan);
 			this.blueprint.cells.forEach((p, c) -> {
 				this.order.add(new Placement(p, c));
 				if (c.stage() >= Blueprint.FITTING) {
 					this.order.add(new Placement(p, CLEAR));
 				}
 			});
-			this.order.sort(Comparator.comparingInt(p -> p.cell.stage()));
+			this.order.sort(Comparator.comparingInt(Placement::order));
 		}
 
 		@Override
@@ -317,6 +358,11 @@ public final class VaultConstruction {
 				return;
 			}
 			BlockState s = this.level.getBlockState(p.pos);
+			if (MODEM.test(s) && MODEM.test(p.cell.state())) {
+				// it gave up looking for peripherals while none of them was there
+				s = withPeripherals(s, p.cell.state());
+				this.level.setBlock(p.pos, s, LOUD);
+			}
 			if (s.isAir() || s.getBlock() instanceof net.minecraft.world.level.block.CropBlock) {
 				return;      // crops would ask for light, and the lamps only come on now
 			}
@@ -330,6 +376,15 @@ public final class VaultConstruction {
 			}
 		}
 
+		private static BlockState withPeripherals(BlockState now, BlockState wanted) {
+			for (var property : now.getProperties()) {
+				if (property.getName().equals("peripheral") && property instanceof net.minecraft.world.level.block.state.properties.BooleanProperty b) {
+					return now.setValue(b, wanted.getValue(b));
+				}
+			}
+			return now;
+		}
+
 		@Override
 		void progress() {
 			this.bar("building", (int) (100L * (this.phase * (long) this.order.size() + this.index) / (4L * this.order.size())));
@@ -339,6 +394,7 @@ public final class VaultConstruction {
 	private static final class Undo extends Job {
 		private final Snapshot before = new Snapshot();
 		private int phase;
+		private boolean shutDown;
 
 		Undo(ServerLevel level, BlockPos builder, ServerPlayer player, Path file, CompoundTag tag) {
 			super(level, builder, player, file);
@@ -348,6 +404,19 @@ public final class VaultConstruction {
 
 		@Override
 		boolean step() throws IOException {
+			if (!this.shutDown) {
+				// a reactor that loses its control rods one by one would run away: its controller goes first, and all at
+				// once; so do water and lava, before there is a gap to run through
+				this.shutDown = true;
+				for (BlockPos p : this.before.positions) {
+					BlockState s = this.level.getBlockState(p);
+					if (s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
+						this.level.setBlock(p, Blocks.AIR.defaultBlockState(), SILENT);
+					} else if (BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals("fission:reactor_controller")) {
+						this.level.setBlock(p, Blocks.AIR.defaultBlockState(), LOUD);
+					}
+				}
+			}
 			if (this.index >= this.before.positions.size()) {
 				this.index = 0;
 				if (++this.phase == 2) {
@@ -365,7 +434,7 @@ public final class VaultConstruction {
 				// machines and cables leave properly, so that the grid knows
 				BlockState s = this.level.getBlockState(p);
 				String mod = BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace();
-				if (!mod.equals("minecraft") && !mod.equals(RadiationMod.MOD_ID)) {
+				if (!mod.equals("minecraft") && !mod.equals(RadiationMod.MOD_ID) && !MODEM.test(s)) {      // wall cable hangs on modems
 					this.level.setBlock(p, Blocks.AIR.defaultBlockState(), LOUD);
 				}
 			} else {

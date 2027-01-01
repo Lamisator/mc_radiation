@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "radiation:block/sensor_side",
+    "north": "radiation:block/radiation_sensor",
+    "south": "radiation:block/sensor_back",
+    "east": "radiation:block/sensor_side",
+    "west": "radiation:block/sensor_side",
+    "up": "radiation:block/sensor_side",
+    "down": "radiation:block/sensor_side"
+  }
+}

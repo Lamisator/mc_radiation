@@ -22,7 +22,7 @@ import java.util.Set;
 /** The vault builder's menu: number, depth and rooms on the left, the floor plan on the right. */
 public class VaultBuilderScreen extends Screen {
 	public static final int W = 316;
-	public static final int H = 224;
+	public static final int H = 238;
 	private static final int BG = 0xFF10161C;
 	private static final int FRAME = 0xFF3A4650;
 	private static final int TILE = 0xFF1A232B;
@@ -34,7 +34,7 @@ public class VaultBuilderScreen extends Screen {
 	private static final int RED = 0xFFF0605A;
 	/** Rooms that are switched on and off; quarters are counted. */
 	private static final Room[] SWITCHED = {Room.ATRIUM, Room.POWER, Room.OVERSEER, Room.CAFETERIA, Room.CLINIC, Room.WATER, Room.HYDROPONICS, Room.STORAGE,
-			Room.SECURITY, Room.CLASSROOM, Room.WORKSHOP, Room.RECREATION};
+			Room.SECURITY, Room.CLASSROOM, Room.WORKSHOP, Room.RECREATION, Room.REACTOR, Room.STUDIO};
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {
 	}
@@ -44,8 +44,13 @@ public class VaultBuilderScreen extends Screen {
 	private final Set<Room> rooms;
 	private int number;
 	private int depth;
+	private int floors;
+	private boolean spiral;
+	/** The floor the plan shows. */
+	private int shown;
 	private int quarters;
 	private boolean furnished;
+	private boolean computers;
 	private boolean confirmUndo;
 	private int inTheWay;
 
@@ -56,13 +61,16 @@ public class VaultBuilderScreen extends Screen {
 		this.rooms.addAll(state.plan().rooms());
 		this.number = state.plan().number();
 		this.depth = state.plan().depth();
+		this.floors = state.plan().floors();
+		this.spiral = state.plan().spiral();
 		this.quarters = state.plan().quarters();
 		this.furnished = state.plan().furnished();
+		this.computers = state.plan().computers();
 		this.inTheWay = state.inTheWay();
 	}
 
 	public VaultPlan plan() {
-		return new VaultPlan(this.number, this.depth, this.quarters, this.furnished, this.rooms);
+		return new VaultPlan(this.number, this.depth, this.floors, this.spiral, this.quarters, this.furnished, this.computers, this.rooms);
 	}
 
 	private static String tr(String key, Object... args) {
@@ -92,8 +100,18 @@ public class VaultBuilderScreen extends Screen {
 
 	/** Anything that changes the plan makes earlier warnings void. */
 	private void changed() {
+		// more floors leave less depth, down to where the spiral staircase needs it
+		this.depth = Math.max(this.spiral ? VaultPlan.MIN_SPIRAL : 0, Math.min(this.depth, this.maxDepth()));
 		this.inTheWay = 0;
 		this.confirmUndo = false;
+	}
+
+	private int maxDepth() {
+		return this.plan().maxDepth(this.state.room());
+	}
+
+	private boolean fits() {
+		return this.maxDepth() >= this.depth;
 	}
 
 	private void stepper(GuiGraphicsExtractor g, int mx, int my, int x, int y, String label, String value, boolean down, boolean up, java.util.function.IntConsumer step) {
@@ -124,17 +142,25 @@ public class VaultBuilderScreen extends Screen {
 			this.number = Mth.clamp(this.number + amount(d), 0, 999);
 			this.changed();
 		});
-		int max = Math.max(0, this.state.maxDepth());
-		this.stepper(g, mx, my, lx, ly + 14, tr("depth"), this.depth == 0 ? "0" : "-" + this.depth, this.depth > 0, this.depth < max, d -> {
-			this.depth = Mth.clamp(this.depth + amount(d), 0, max);
+		int max = this.maxDepth();
+		int min = this.spiral ? VaultPlan.MIN_SPIRAL : 0;
+		this.stepper(g, mx, my, lx, ly + 14, tr("depth"), this.depth == 0 ? "0" : "-" + this.depth, this.depth > min, this.depth < max, d -> {
+			this.depth = Mth.clamp(this.depth + amount(d), min, Math.max(min, max));
 			this.changed();
 		});
-		this.stepper(g, mx, my, lx, ly + 28, tr("quarters"), String.valueOf(this.quarters), this.quarters > 0, this.quarters < VaultPlan.MAX_QUARTERS, d -> {
+		this.stepper(g, mx, my, lx, ly + 28, tr("floors"), String.valueOf(this.floors), this.floors > 1, this.floors < VaultPlan.MAX_FLOORS, d -> {
+			this.floors = Mth.clamp(this.floors + d, 1, VaultPlan.MAX_FLOORS);
+			this.changed();
+		});
+		this.stepper(g, mx, my, lx, ly + 42, tr("quarters"), String.valueOf(this.quarters), this.quarters > 0, this.quarters < VaultPlan.MAX_QUARTERS, d -> {
 			this.quarters = Mth.clamp(this.quarters + d, 0, VaultPlan.MAX_QUARTERS);
 			this.changed();
 		});
-		int ry = ly + 43;
+		int ry = ly + 57;
 		for (Room r : SWITCHED) {
+			if (r == Room.REACTOR && !this.state.fission() || r == Room.STUDIO && !this.state.hamradio()) {
+				continue;
+			}
 			this.toggle(g, mx, my, lx, ry, Component.translatable(r.key()).getString(), r.color, this.rooms.contains(r), () -> {
 				if (!this.rooms.remove(r)) {
 					this.rooms.add(r);
@@ -148,11 +174,21 @@ public class VaultBuilderScreen extends Screen {
 		int pw = W - 157;
 		this.floorPlan(g, mx, my, px, y + 20, pw, 92);
 		this.toggle(g, mx, my, px, y + 116, tr("furnished"), YELLOW, this.furnished, () -> this.furnished = !this.furnished);
+		this.toggle(g, mx, my, px, y + 127, tr("spiral"), YELLOW, this.spiral, () -> {
+			this.spiral = !this.spiral;
+			this.changed();
+		});
+		if (this.state.computers()) {
+			this.toggle(g, mx, my, px, y + 138, tr("computers"), YELLOW, this.computers, () -> {
+				this.computers = !this.computers;
+				this.changed();
+			});
+		}
 		VaultPlan plan = this.plan();
-		this.text(g, tr("size", plan.endZ(), plan.sideRooms().size()), px + 2, y + 131, pw, DIM);
+		this.text(g, tr("size", plan.endZ(), plan.sideRooms().size()), px + 2, y + 153, pw, DIM);
 		String note;
 		int color = DIM;
-		if (this.state.maxDepth() < 0) {
+		if (!this.state.built() && !this.fits()) {
 			note = tr("no_room");
 			color = RED;
 		} else if (this.state.built()) {
@@ -161,13 +197,15 @@ public class VaultBuilderScreen extends Screen {
 		} else if (this.inTheWay > 0) {
 			note = tr("in_the_way", this.inTheWay);
 			color = RED;
+		} else if (this.rooms.contains(Room.REACTOR)) {
+			note = tr("reactor");
 		} else if (!this.state.grid()) {
 			note = tr("no_grid");
 		} else {
 			note = tr(this.rooms.contains(Room.POWER) ? "powered" : "unpowered");
 			color = this.rooms.contains(Room.POWER) ? DIM : YELLOW;
 		}
-		g.textWithWordWrap(this.font, Component.literal(note), px + 2, y + 144, pw - 4, color, false);
+		g.textWithWordWrap(this.font, Component.literal(note), px + 2, y + 165, pw - 4, color, false);
 
 		int by = y + H - 21;
 		if (this.state.built()) {
@@ -179,7 +217,7 @@ public class VaultBuilderScreen extends Screen {
 				}
 			});
 		} else {
-			this.button(g, mx, my, px, by, pw, 15, tr(this.inTheWay > 0 ? "build_anyway" : "build"), this.inTheWay > 0 ? RED : GREEN, this.state.maxDepth() >= 0,
+			this.button(g, mx, my, px, by, pw, 15, tr(this.inTheWay > 0 ? "build_anyway" : "build"), this.inTheWay > 0 ? RED : GREEN, this.fits(),
 					() -> this.request(false));
 		}
 	}
@@ -206,11 +244,15 @@ public class VaultBuilderScreen extends Screen {
 		g.fill(x, y, x + w, y + h, TILE);
 		g.outline(x, y, w, h, FRAME);
 		VaultPlan plan = this.plan();
+		this.shown = Math.min(this.shown, plan.levels() - 1);
 		float scale = Math.min((w - 8F) / (plan.endZ() + 1), (h - 22F) / 25);
 		int left = x + 4;
 		float middle = y + 4 + (h - 22) / 2F;
 		String hovered = null;
 		for (VaultPlan.Box b : plan.boxes()) {
+			if (b.floor() != this.shown) {
+				continue;
+			}
 			int x0 = left + Math.round(b.z0() * scale);
 			int x1 = Math.max(x0 + 1, left + Math.round((b.z1() + 1) * scale));
 			int y0 = Math.round(middle + (b.x0() - 0.5F) * scale);
@@ -222,8 +264,20 @@ public class VaultBuilderScreen extends Screen {
 				hovered = b.room() == null ? null : Component.translatable(b.room().key()).getString();
 			}
 		}
-		g.fill(left, Math.round(middle - 2), left + 3, Math.round(middle + 2), YELLOW);
-		this.text(g, hovered == null ? tr("plan") : hovered, x + 4, y + h - 11, w - 8, hovered == null ? DIM : TEXT);
+		if (this.shown == 0) {
+			g.fill(left, Math.round(middle - 2), left + 3, Math.round(middle + 2), YELLOW);
+		}
+		// one tab per floor; the reactor's has its colour
+		int tabs = plan.levels() > 1 ? plan.levels() : 0;
+		for (int i = 0; i < tabs; i++) {
+			int floor = i;
+			boolean reactor = i == plan.usedFloors();
+			this.button(g, mx, my, x + w - 2 - 13 * (tabs - i), y + h - 14, 12, 12, reactor ? "R" : String.valueOf(i + 1),
+					i == this.shown ? YELLOW : reactor ? Room.REACTOR.color : TEXT, true, () -> this.shown = floor);
+		}
+		String title = this.shown == 0 ? tr("plan") : this.shown == plan.usedFloors() ? Component.translatable(Room.REACTOR.key()).getString()
+				: Component.translatable("vault.radiation.sign.floor", this.shown + 1).getString();
+		this.text(g, hovered == null ? title : hovered, x + 4, y + h - 11, w - 8 - 13 * tabs, hovered == null ? DIM : TEXT);
 	}
 
 	@Override

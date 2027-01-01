@@ -40,6 +40,10 @@ public class VaultDoorBlockEntity extends BlockEntity {
 	private int number = 1;
 	private boolean rollLeft;
 	private boolean open;
+	/** Locked by the computers: consoles do not move it. */
+	private boolean locked;
+	/** What a computer has to know to unlock it; empty: nothing. */
+	private String code = "";
 	private int progress;
 	private int prevProgress;
 	private boolean ticked;
@@ -82,12 +86,38 @@ public class VaultDoorBlockEntity extends BlockEntity {
 		this.sync();
 	}
 
+	public boolean isLocked() {
+		return this.locked;
+	}
+
+	public boolean hasCode() {
+		return !this.code.isEmpty();
+	}
+
+	public boolean isCode(String code) {
+		return this.code.equals(code);
+	}
+
+	public void setCode(String code) {
+		this.code = code;
+		this.setChanged();
+	}
+
+	/** Locking also closes it. */
+	public void setLocked(boolean locked) {
+		if (locked) {
+			this.setOpen(false);
+		}
+		this.locked = locked;
+		this.sync();
+	}
+
 	public void toggle() {
 		this.setOpen(!this.open);
 	}
 
 	public void setOpen(boolean open) {
-		if (this.level == null || this.level.isClientSide() || open == this.open) {
+		if (this.level == null || this.level.isClientSide() || open == this.open || open && this.locked) {
 			return;
 		}
 		this.open = open;
@@ -138,6 +168,8 @@ public class VaultDoorBlockEntity extends BlockEntity {
 		this.number = Mth.clamp(input.getIntOr("number", 1), 0, 999);
 		this.rollLeft = input.getBooleanOr("roll_left", false);
 		this.open = input.getBooleanOr("open", false);
+		this.locked = input.getBooleanOr("locked", false);
+		this.code = input.getStringOr("code", "");
 		int synced = Mth.clamp(input.getIntOr("progress", this.open ? TOTAL_TICKS : 0), 0, TOTAL_TICKS);
 		// a running client animation is only corrected when it has drifted noticeably
 		if (!this.ticked || Math.abs(synced - this.progress) > 10) {
@@ -152,6 +184,8 @@ public class VaultDoorBlockEntity extends BlockEntity {
 		output.putInt("number", this.number);
 		output.putBoolean("roll_left", this.rollLeft);
 		output.putBoolean("open", this.open);
+		output.putBoolean("locked", this.locked);
+		output.putString("code", this.code);
 		output.putInt("progress", this.progress);
 	}
 
@@ -162,6 +196,8 @@ public class VaultDoorBlockEntity extends BlockEntity {
 
 	@Override
 	public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-		return this.saveCustomOnly(registries);
+		CompoundTag tag = this.saveCustomOnly(registries);
+		tag.remove("code");      // not for the players' eyes
+		return tag;
 	}
 }

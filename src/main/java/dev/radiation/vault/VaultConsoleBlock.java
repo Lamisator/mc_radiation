@@ -72,6 +72,15 @@ public class VaultConsoleBlock extends HorizontalDirectionalBlock {
 			player.sendOverlayMessage(Component.translatable("block.radiation.vault_console.no_door").withStyle(ChatFormatting.RED));
 			return InteractionResult.SUCCESS;
 		}
+		if (door.isLocked()) {
+			// whoever could take the door away with the creative inventory need not look for the code
+			if (!player.isCreative() || !player.isShiftKeyDown()) {
+				player.sendOverlayMessage(Component.translatable(player.isCreative() ? "block.radiation.vault_console.locked_creative" : "block.radiation.vault_console.locked")
+						.withStyle(ChatFormatting.RED));
+				return InteractionResult.SUCCESS;
+			}
+			door.setLocked(false);
+		}
 		boolean opening = !door.isOpen();
 		door.setOpen(opening);
 		player.sendOverlayMessage(Component.translatable(opening ? "block.radiation.vault_console.opening" : "block.radiation.vault_console.closing",

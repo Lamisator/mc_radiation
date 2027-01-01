@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radiation:block/motion_sensor"
+    },
+    "facing=east": {
+      "model": "radiation:block/motion_sensor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radiation:block/motion_sensor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radiation:block/motion_sensor",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radiation:block/motion_sensor",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radiation:block/motion_sensor",
+      "x": 90
+    }
+  }
+}
