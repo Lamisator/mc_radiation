@@ -131,7 +131,7 @@ Nach einer Schnellabschaltung (SCRAM) setzt du ihn an der Konsole oder am Termin
 
 ![Die Reaktorhalle](docs/img/vault_builder_reactor.jpg)
 
-![Die Wendeltreppe von unten](docs/img/vault_builder_spiral.jpg)
+![Die Wendeltreppe von oben, unten die Pfütze](docs/img/vault_builder_spiral.jpg)
 
 **Funkstudio** (seit 1.17.0, mit [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 und Gridworks). Drei Stationen, jede mit eigenem Mast an der Oberfläche: Kurzwelle von 80 bis 10 m mit rund 800 W an einem endgespeisten Draht, 2 m und 70 cm mit rund 200 W an einer Collinear und ein UKW-Rundfunksender mit Discone. Alles ist abgestimmt und mit Strom versorgt; das Rufzeichen ist V und die Nummer des Bunkers, der Sender heißt VAULT 76 RADIO.
 

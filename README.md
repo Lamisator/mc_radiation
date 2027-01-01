@@ -129,7 +129,7 @@ After a SCRAM, reset it at the console or the terminal and give it a power again
 
 ![The reactor hall](docs/img/vault_builder_reactor.jpg)
 
-![The spiral staircase from below](docs/img/vault_builder_spiral.jpg)
+![The spiral staircase from above, with the puddle at the bottom](docs/img/vault_builder_spiral.jpg)
 
 **Radio studio** (since 1.17.0, with [Ham Radio](https://github.com/Lamisator/mc_ham_radio) 1.17 and Gridworks). Three stations, each with its own mast on the surface: shortwave from 80 to 10 m with about 800 W from an end-fed wire, 2 m and 70 cm with about 200 W from a collinear, and an FM broadcast station with a discone. They are tuned and powered; the callsign is V and the vault's number, the station is called VAULT 76 RADIO.
 
