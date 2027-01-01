@@ -1,8 +1,8 @@
 # gradle
 
 .gradle/
-build/
-out/
+/build/
+/out/
 classes/
 
 # eclipse
@@ -20,7 +20,7 @@ classes/
 
 .settings/
 .vscode/
-bin/
+/bin/
 .classpath
 .project
 
