@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.21.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.21.1.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -87,8 +87,6 @@ Version 1.2.0 adds everything you need to build a Fallout-style fallout shelter.
 **Room the door needs.** The door is 5 blocks across. Behind it (inside the vault) keep the space clear: **7 blocks deep** for the screw arm, **4 blocks above the door's centre** for the arm's ceiling mount, and **8 blocks to the side** the door rolls to. Corners of the 5×5 square stay solid; use Vault Door Frame blocks there.
 
 **Number and roll direction.** Sneak and use the door to set the number painted on it (0 to 999) and which side it rolls to. Only operators and players in creative mode can do this.
-
-**Opening by itself** (since 1.21.0). The door opens when a player comes within about five blocks outside or three inside, and closes again when nobody is near. While there is dangerous radiation outside (0.5 rad/s), it does not open by itself for somebody inside, only for whoever wants to come in; the console still opens it. Before a nuclear strike, keep away from it, turn the automatic off or lock the door. Opened at a console, by redstone or by a computer it stays open; closed there, it stays closed until everybody has gone. A door that the computers have locked stays shut. The same settings menu turns the automatic off.
 
 ![Setting the door's number](docs/img/vault_door_settings.jpg)
 
@@ -715,7 +713,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.21.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.21.1.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

@@ -81,7 +81,7 @@ public class VaultConsoleBlock extends HorizontalDirectionalBlock {
 			}
 			door.setLocked(false);
 		}
-		boolean opening = door.wouldOpen();
+		boolean opening = !door.isOpen();
 		door.setOpen(opening);
 		player.sendOverlayMessage(Component.translatable(opening ? "block.radiation.vault_console.opening" : "block.radiation.vault_console.closing",
 				door.number()).withStyle(ChatFormatting.YELLOW));

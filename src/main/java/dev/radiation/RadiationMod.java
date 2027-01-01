@@ -66,7 +66,6 @@ public class RadiationMod implements ModInitializer {
 			if (player.blockPosition().distSqr(payload.pos()) < 64 * 64
 					&& player.level().getBlockEntity(payload.pos()) instanceof VaultDoorBlockEntity door) {
 				door.configure(payload.number(), payload.rollLeft());
-				door.setAuto(payload.auto());
 			}
 		});
 

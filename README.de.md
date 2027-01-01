@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.21.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.21.1.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -89,8 +89,6 @@ Version 1.2.0 bringt alles, was du für einen Atombunker im Stil von Fallout bra
 **Platz, den das Tor braucht.** Das Tor ist 5 Blöcke breit. Dahinter (im Bunker) muss der Raum frei bleiben: **7 Blöcke tief** für den Schraubarm, **4 Blöcke über der Mitte des Tors** für die Deckenhalterung des Arms und **8 Blöcke zur Seite**, zu der das Tor rollt. Die Ecken des 5×5-Quadrats bleiben massiv; nimm dort Bunkertor-Rahmen.
 
 **Nummer und Rollrichtung.** Schleiche und benutze das Tor, um die aufgemalte Nummer (0 bis 999) einzustellen und zu wählen, zu welcher Seite es rollt. Das können nur Operatoren und alle im Kreativ-Modus.
-
-**Öffnen von selbst** (seit 1.21.0). Das Tor öffnet, wenn jemand von außen auf etwa fünf oder von innen auf drei Blöcke herankommt, und schließt wieder, wenn niemand mehr in der Nähe ist. Solange es draußen gefährlich strahlt (0,5 rad/s), öffnet es von selbst nicht für jemanden drinnen, nur für alle, die hineinwollen; am Pult geht es weiterhin auf. Halte dich vor einem Atomschlag davon fern, schalte die Automatik ab oder verriegle das Tor. Am Pult, per Redstone oder Computer geöffnet bleibt es offen; dort geschlossen bleibt es zu, bis alle weg sind. Ein von den Computern verriegeltes Tor bleibt zu. Im selben Einstellungsmenü schaltest du die Automatik ab.
 
 ![Die Nummer des Tors einstellen](docs/img/vault_door_settings.jpg)
 
@@ -735,7 +733,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.21.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.21.1.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

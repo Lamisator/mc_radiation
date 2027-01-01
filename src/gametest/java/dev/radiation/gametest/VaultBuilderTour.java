@@ -539,12 +539,9 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		this.sp.getServer().runCommand("gamemode survival @a");
 		this.stand(plan.doorZ() - 12, 0);
 		this.context.waitTicks(40);
-		this.check(!this.cogOpen(cog), "the cog door is shut while nobody is near");
-		this.stand(plan.doorZ() - 4, 0);
-		this.context.waitTicks(30);
-		this.check(this.cogOpen(cog), "it opens when somebody comes");
-		this.context.waitTicks(190);
-		this.shot("doors_cog");
+		this.stand(plan.doorZ() - 2, 0);
+		this.context.waitTicks(60);
+		this.check(!this.cogOpen(cog), "the vault door stays shut for somebody in front of it");
 		// walk in with the keys, up to the sliding doors and through them
 		this.stand(plan.doorZ() + 5, 0);
 		this.context.waitTicks(10);
@@ -558,8 +555,9 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		this.check(opened && z > plan.doorZ() + 11, "all three open and let the player through: z " + z + " of " + (plan.doorZ() + 9));
 		this.context.waitTicks(40);
 		this.check(!this.slid(gear), "they close behind the player");
-		this.context.waitTicks(260);
-		this.check(!this.cogOpen(cog), "and so does the cog door");
+		this.stand(plan.doorZ() + 2, 2);
+		this.context.waitTicks(60);
+		this.check(!this.cogOpen(cog), "and the vault door for somebody behind it");
 		// passing by along the wall, by hand, and turned off
 		this.stand(plan.doorZ() + 7, 0);
 		this.context.waitTicks(10);
@@ -576,38 +574,21 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		this.stand(plan.doorZ() + 7, 0);
 		this.context.waitTicks(20);
 		this.check(!this.slid(gear), "turned off it stays shut");
-		this.sp.getServer().runOnServer(server -> this.doorEntity(server.overworld()).setLocked(true));
-		this.stand(plan.doorZ() - 14, 0);
+		// by hand as ever, and it stays as it is; one that 1.21.0 left open closes when it is loaded
+		BlockPos console = this.at(plan.doorZ() - 3, 0, 3);
+		this.use(console, "survival");
 		this.context.waitTicks(200);
-		this.stand(plan.doorZ() - 4, 0);
-		this.context.waitTicks(30);
-		this.check(!this.cogOpen(cog), "locked it does not open");
-		this.sp.getServer().runOnServer(server -> this.doorEntity(server.overworld()).setLocked(false));
-		this.stand(plan.doorZ() - 14, 0);
-		this.context.waitTicks(40);
-		this.stand(plan.doorZ() - 4, 0);
-		this.context.waitTicks(30);
-		this.sp.getServer().runOnServer(server -> this.doorEntity(server.overworld()).toggle());
-		this.context.waitTicks(190);
-		boolean kept = this.cogOpen(cog);
-		this.stand(plan.doorZ() - 14, 0);
-		this.context.waitTicks(140);
-		this.check(kept && this.cogOpen(cog), "a button pressed while it opens keeps it open");
-
-		// fallout outside
+		this.stand(plan.doorZ() + 7, 0);
+		this.context.waitTicks(200);
+		this.check(this.cogOpen(cog), "opened at the console it stays open");
 		this.sp.getServer().runOnServer(server -> {
-			this.doorEntity(server.overworld()).setOpen(false);
-			dev.radiation.api.RadiationApi.setEmitter(server.overworld(), this.at(plan.doorZ() - 5, 0, -3), 60, 20);
+			VaultDoorBlockEntity door = this.doorEntity(server.overworld());
+			CompoundTag tag = door.saveWithoutMetadata(server.registryAccess());
+			tag.putBoolean("auto_opened", true);
+			door.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(net.minecraft.util.ProblemReporter.DISCARDING, server.registryAccess(), tag));
 		});
 		this.context.waitTicks(200);
-		this.stand(plan.doorZ() + 3, 2);
-		this.context.waitTicks(40);
-		this.check(!this.cogOpen(cog), "with " + this.sp.getServer().computeOnServer(server -> dev.radiation.api.RadiationApi.exposureAt(server.overworld(),
-				net.minecraft.world.phys.Vec3.atCenterOf(this.at(plan.doorZ() - 3, 2, 0)))) + " rad/s outside it stays shut for somebody inside");
-		this.stand(plan.doorZ() - 4, 0);
-		this.context.waitTicks(20);
-		this.check(this.cogOpen(cog), "but lets in whoever is out there");
-		this.sp.getServer().runOnServer(server -> dev.radiation.api.RadiationApi.removeEmitter(server.overworld(), this.at(plan.doorZ() - 5, 0, -3)));
+		this.check(!this.cogOpen(cog) && this.sp.getServer().computeOnServer(server -> !server.overworld().getBlockState(cog.above()).isAir()), "left open by 1.21.0 it closes");
 
 		// every lamp hangs on the grid
 		this.sp.getServer().runCommand("gamemode spectator @a");
@@ -1617,11 +1598,6 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		String[] a = spec.split(",");
 		int nx = Integer.parseInt(a[1]), nz = Integer.parseInt(a[2]);
 		Map<String, BlockPos> rooms = this.raise();
-		this.sp.getServer().runOnServer(server -> {
-			this.doorEntity(server.overworld()).setAuto(false);      // the player stands right behind it
-			this.doorEntity(server.overworld()).setOpen(false);
-		});
-		this.context.waitTicks(200);
 		Map<BlockPos, BlockState> before = this.hull();
 		Map<String, net.minecraft.world.entity.LivingEntity> people = new java.util.LinkedHashMap<>();
 		BlockPos zero = this.sp.getServer().computeOnServer(server -> new BlockPos(nx, server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, nz), nz));
