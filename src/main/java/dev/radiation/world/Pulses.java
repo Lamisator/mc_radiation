@@ -7,7 +7,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -41,7 +40,7 @@ final class Pulses {
 		return PULSES.size();
 	}
 
-	static double exposure(ServerLevel level, Vec3 pos, String dimension, RadiationConfig config, List<net.minecraft.network.chat.Component> breakdown) {
+	static double exposure(ServerLevel level, Vec3 pos, String dimension, RadiationConfig config, Breakdown breakdown) {
 		if (PULSES.isEmpty()) return 0;
 		long now = level.getGameTime();
 		double total = 0;
@@ -64,7 +63,8 @@ final class Pulses {
 			if (value > EmitterIndex.NEGLIGIBLE) {
 				total += value;
 				if (breakdown != null) {
-					breakdown.add(net.minecraft.network.chat.Component.translatable("commands.radiation.check.pulse", e.getKey(), String.format(Locale.ROOT, "%.2f", value)));
+					breakdown.add(Breakdown.Kind.LOOSE, "", from, value);
+					breakdown.line(net.minecraft.network.chat.Component.translatable("commands.radiation.check.pulse", e.getKey(), String.format(Locale.ROOT, "%.2f", value)));
 				}
 			}
 		}

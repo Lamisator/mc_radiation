@@ -324,11 +324,11 @@ public final class RadiationCommands {
 	}
 
 	private static int check(CommandContext<CommandSourceStack> ctx, Vec3 pos) {
-		List<Component> breakdown = new ArrayList<>();
-		float total = RadiationTracker.exposureAt(ctx.getSource().getLevel(), pos, breakdown);
+		var breakdown = new dev.radiation.world.Breakdown(pos);
+		float total = RadiationTracker.analyse(ctx.getSource().getLevel(), pos, breakdown);
 		ctx.getSource().sendSuccess(() -> Component.translatable("commands.radiation.check",
 				String.format(Locale.ROOT, "%.1f %.1f %.1f", pos.x, pos.y, pos.z), String.format(Locale.ROOT, "%.2f", total)).withStyle(ChatFormatting.YELLOW), false);
-		for (Component line : breakdown) {
+		for (Component line : breakdown.lines()) {
 			ctx.getSource().sendSuccess(() -> line, false);
 		}
 		return Math.round(total);

@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.19.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.20.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -44,7 +44,7 @@ Rads don't wear off on their own (as in Fallout). You need RadAway, or you have 
 
 | Item | What it does | Recipe |
 |------|--------------|--------|
-| **Geiger Counter** | Right-click for a detailed reading: ambient radiation, what you absorb, protection, condition. Holding it shows the meter. **Sneak + right-click on the ground or on water** reads that patch's contamination alone (since 1.10.1). | Copper ingot (top right), iron / glass pane / iron, yellow dye / redstone / yellow dye |
+| **Geiger Counter** | Right-click for a detailed reading: ambient radiation, what you absorb, protection, condition and, since 1.20.0, [where the radiation comes from](#contaminated-ground-and-water). Holding it shows the meter. **Sneak + right-click on the ground or on water** reads that patch's contamination alone (since 1.10.1). | Copper ingot (top right), iron / glass pane / iron, yellow dye / redstone / yellow dye |
 | **Decontamination Sprayer** | Right-click water to fill it, hold right-click on contaminated ground to wash it off (since 1.10.0, see [Contaminated ground and water](#contaminated-ground-and-water)) | Tripwire hook (top right), iron / piston / iron, yellow dye / bucket / yellow dye |
 | **Canteen** | Five servings of water: right-click water to fill it, hold right-click to drink one (since 1.11.0, see [Thirst](#thirst-and-drinking-water)) | Iron nugget (top middle), leather / leather at the sides, three iron ingots at the bottom |
 | **Plastic Bottle**, **Water**, **Dirty Water**, **Purified Water** | A plastic bottle filled at water holds Water (Dirty Water if the water is irradiated); the water purifier fills it with Purified Water. Both are drunk like a potion (one serving) and the empty bottle stays (since 1.12.0) | Slime ball (top middle), dried kelp at the sides and along the bottom → 4 |
@@ -346,7 +346,14 @@ nearest water within 16 blocks, which gets contaminated in turn (`contamination.
 drain. In a test, five seconds of spraying took a meadow from 0.76 to 0.29 rad/s where it was sprayed (the rest comes
 from the patches around it). Recipe: iron ingots, a piston, a bucket, a tripwire hook (the trigger) and yellow dye.
 
-**Measuring it.** The Geiger counter's meter shows everything that reaches you, ground included. To read the ground
+**Where does it come from?** Right-click with the Geiger counter (since 1.20.0), and it lists what irradiates you, strongest
+first, each with its dose rate and its share: the **ground** and the **water** around you (fallout, activated by neutrons, nuclear
+detonation, spilled fission products), a radioactive cloud in the **air**, radiating **blocks** such as waste barrels, radioactive
+items, containers and vehicles, zones and sources set up by an admin, and contaminated water you swallow while diving. For
+whatever sits in one spot it gives distance and direction, e.g. "Nuclear Waste Barrel, 4 m west". Walls in between are
+taken into account, so it lists what really reaches you.
+
+**Measuring the ground.** The Geiger counter's meter shows everything that reaches you, ground included. To read the ground
 itself, **sneak and right-click the ground (or water) with the Geiger counter** (since 1.10.1): it reads the 4x4 patch
 you point at - its dose rate one metre above an even patch of it, split into fallout (fades away) and lasting
 contamination (spilled fission products, stays until washed off) - and the strongest patch next to it, whatever else
@@ -682,7 +689,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.19.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.20.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

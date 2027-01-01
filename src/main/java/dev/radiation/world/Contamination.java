@@ -648,6 +648,12 @@ public final class Contamination {
 	 * little lies between it and the patch if that is less (on the floor of a crater).
 	 */
 	public static double groundDose(ServerLevel level, Vec3 pos, RadiationConfig config) {
+		return groundDose(level, pos, config, null);
+	}
+
+	/** @param breakdown if not null, receives what it comes from: fallout, activation, ground zero, lasting, shallow water */
+	static double groundDose(ServerLevel level, Vec3 pos, RadiationConfig config, Breakdown breakdown) {
+		double[] parts = breakdown == null ? null : new double[5];
 		Long2ObjectOpenHashMap<List<Patch>> cols = GROUND.get(RadiationTracker.dimensionId(level));
 		Long2ObjectOpenHashMap<List<Patch>> wet = WATER.get(RadiationTracker.dimensionId(level));
 		if (wet != null && (wet.isEmpty() || level.getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER))) wet = null;      // (waterDose)
@@ -666,7 +672,9 @@ public final class Contamination {
 				if (puddle > EmitterIndex.NEGLIGIBLE) {
 					if (open < 0) open = Shelter.fromFallout(level, pos, config);
 					int top = wet.get(column(cx, cz)).getFirst().y;
-					sum += puddle * (open > 0.99 ? open : Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, top + 0.5, cz * 4 + 2), pos, null, config)));
+					double value = puddle * (open > 0.99 ? open : Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, top + 0.5, cz * 4 + 2), pos, null, config)));
+					sum += value;
+					if (parts != null) parts[4] += value;
 				}
 				List<Patch> list = cols.get(column(cx, cz));
 				if (list == null) continue;
@@ -691,16 +699,31 @@ public final class Contamination {
 						rads -= z;
 						if (z * w * height > EmitterIndex.NEGLIGIBLE) {
 							if (open < 0) open = Shelter.fromFallout(level, pos, config);
-							sum += z * w * height * (open > 0.99 ? open
+							double value = z * w * height * (open > 0.99 ? open
 									: Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, p.y + 0.5, cz * 4 + 2), pos, null, config)));
+							sum += value;
+							if (parts != null) parts[2] += value;
 						}
 					}
 					double value = rads * w * height;
 					if (value < EmitterIndex.NEGLIGIBLE) continue;
 					Vec3 from = new Vec3(cx * 4 + 2, p.y + 0.5, cz * 4 + 2);
-					sum += value * RadiationTracker.transmission(level, from, pos, null, config);
+					value *= RadiationTracker.transmission(level, from, pos, null, config);
+					sum += value;
+					if (parts != null) {
+						parts[0] += value * p.falloutAt(now) / rads;
+						parts[1] += value * p.activatedAt(now) / rads;
+						parts[3] += value * p.lastingAt(now) / rads;
+					}
 				}
 			}
+		}
+		if (parts != null && weights > 0) {
+			breakdown.add(Breakdown.Kind.GROUND_FALLOUT, "", null, parts[0] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_ACTIVATED, "", null, parts[1] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_ZERO, "", null, parts[2] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_LASTING, "", null, parts[3] / weights);
+			breakdown.add(Breakdown.Kind.SHALLOW_WATER, "", null, parts[4] / weights);
 		}
 		return weights > 0 ? sum / weights : 0;
 	}
@@ -709,6 +732,17 @@ public final class Contamination {
 	 * What shallow water lets through of a nuclear or neutron weapon's radiation to someone beside or above it: all of it from a
 	 * puddle one block deep, less the deeper, nothing from four blocks (deeper water shields).
 	 */
+	/** Splits the dose of a swimmer ({@link #waterDose}) into what contaminated the water. */
+	static void waterOrigins(ServerLevel level, Vec3 pos, double dose, Breakdown breakdown) {
+		Reading r = read(level, BlockPos.containing(pos));
+		if (r.total() <= 0) return;
+		double k = dose / r.total();
+		breakdown.add(Breakdown.Kind.WATER_FALLOUT, "", null, r.fallout() * k);
+		breakdown.add(Breakdown.Kind.WATER_ACTIVATED, "", null, r.activated() * k);
+		breakdown.add(Breakdown.Kind.WATER_ZERO, "", null, r.groundZero() * k);
+		breakdown.add(Breakdown.Kind.WATER_LASTING, "", null, r.lasting() * k);
+	}
+
 	private static double puddle(ServerLevel level, List<Patch> list, Vec3 pos, long now) {
 		if (list == null) return 0;
 		double sum = 0;

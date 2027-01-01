@@ -179,7 +179,7 @@ public final class RadiationTracker {
 		float exposure = player.isAlive() ? exposureAt(player.level(), bodyCenter(player), null) * (1 - protection) : 0;
 		if (player.isAlive() && player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) {
 			// diving in contaminated water: some of it gets swallowed, and a suit does not help with that
-			exposure += (float) (Contamination.waterDose(player.level(), player.getEyePosition()) * config.contamination.swallowedFactor);
+			exposure += swallowed(player, config);
 		}
 
 		float rads = getRads(player);
@@ -350,6 +350,16 @@ public final class RadiationTracker {
 	 * @param breakdown if not null, receives a human-readable line per contributing zone/source
 	 */
 	public static float exposureAt(ServerLevel level, Vec3 pos, @Nullable List<Component> breakdown) {
+		// Atlas calls this one: the signature has to stay
+		if (breakdown == null) return exposureAt(level, pos, null, false);
+		Breakdown parts = new Breakdown(pos);
+		float total = exposureAt(level, pos, parts, false);
+		breakdown.addAll(parts.lines());
+		return total;
+	}
+
+	/** {@link #exposureAt}, with what it is made of going into {@code breakdown}. */
+	public static float analyse(ServerLevel level, Vec3 pos, Breakdown breakdown) {
 		return exposureAt(level, pos, breakdown, false);
 	}
 
@@ -363,6 +373,12 @@ public final class RadiationTracker {
 		return exposureAt(level, pos, null, true);
 	}
 
+	/** Dose rate (rad/s) from the water swallowed while diving; protection does not help against it. */
+	public static float swallowed(ServerPlayer player, RadiationConfig config) {
+		if (!player.isAlive() || !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return 0;
+		return (float) (Contamination.waterDose(player.level(), player.getEyePosition()) * config.contamination.swallowedFactor);
+	}
+
 	private static boolean contaminates(RadiationSources.PointSource source, RadiationConfig config) {
 		for (String prefix : config.food.notContaminating) {
 			if (source.name.startsWith(prefix)) return false;
@@ -370,7 +386,7 @@ public final class RadiationTracker {
 		return true;
 	}
 
-	private static float exposureAt(ServerLevel level, Vec3 pos, @Nullable List<Component> breakdown, boolean forFood) {
+	private static float exposureAt(ServerLevel level, Vec3 pos, @Nullable Breakdown breakdown, boolean forFood) {
 		if (sources == null) {
 			return 0;
 		}
@@ -384,7 +400,8 @@ public final class RadiationTracker {
 				float value = zone.radsAt(pos.x, pos.y, pos.z) * Shelter.fromZone(level, pos, zone, config);
 				total += value;
 				if (breakdown != null) {
-					breakdown.add(Component.translatable("commands.radiation.check.zone", zone.name, String.format(Locale.ROOT, "%.2f", value)));
+					breakdown.add(Breakdown.Kind.ZONE, zone.name, null, value);
+					breakdown.line(Component.translatable("commands.radiation.check.zone", zone.name, String.format(Locale.ROOT, "%.2f", value)));
 				}
 			}
 		}
@@ -402,23 +419,27 @@ public final class RadiationTracker {
 			if (value > 0) {
 				total += value;
 				if (breakdown != null) {
-					breakdown.add(Component.translatable("commands.radiation.check.source", source.name, String.format(Locale.ROOT, "%.2f", value)));
+					Breakdown.Kind kind = source.name.startsWith("radioactive_cloud") ? Breakdown.Kind.CLOUD
+							: source.name.startsWith("nuke_") ? Breakdown.Kind.OLD_GROUND_ZERO : Breakdown.Kind.SOURCE;
+					breakdown.add(kind, kind == Breakdown.Kind.SOURCE ? source.name : "", center, value);
+					breakdown.line(Component.translatable("commands.radiation.check.source", source.name, String.format(Locale.ROOT, "%.2f", value)));
 				}
 			}
 		}
 
-		double ground = Contamination.groundDose(level, pos, config);
+		double ground = Contamination.groundDose(level, pos, config, breakdown);
 		if (ground > 0) {
 			total += (float) ground;
 			if (breakdown != null) {
-				breakdown.add(Component.translatable("commands.radiation.check.ground", String.format(Locale.ROOT, "%.2f", ground)));
+				breakdown.line(Component.translatable("commands.radiation.check.ground", String.format(Locale.ROOT, "%.2f", ground)));
 			}
 		}
 		double water = Contamination.waterDose(level, pos);
 		if (water > 0) {
 			total += (float) water;
 			if (breakdown != null) {
-				breakdown.add(Component.translatable("commands.radiation.check.water", String.format(Locale.ROOT, "%.2f", water)));
+				Contamination.waterOrigins(level, pos, water, breakdown);
+				breakdown.line(Component.translatable("commands.radiation.check.water", String.format(Locale.ROOT, "%.2f", water)));
 			}
 		}
 
@@ -444,7 +465,8 @@ public final class RadiationTracker {
 				value *= transmission(level, Vec3.atCenterOf(blockPos), pos, blockPos, config);
 				if (value > EmitterIndex.NEGLIGIBLE) {
 					total += (float) value;
-					breakdown.add(Component.translatable("commands.radiation.check.block", e.block,
+					breakdown.add(Breakdown.Kind.BLOCK, e.block, Vec3.atCenterOf(blockPos), value);
+					breakdown.line(Component.translatable("commands.radiation.check.block", e.block,
 							String.format(Locale.ROOT, "%d %d %d", e.x, e.y, e.z), String.format(Locale.ROOT, "%.2f", value)));
 				}
 			}
@@ -461,7 +483,8 @@ public final class RadiationTracker {
 				if (value > 0) {
 					total += value;
 					if (breakdown != null) {
-						breakdown.add(Component.translatable("commands.radiation.check.barrel",
+						breakdown.add(Breakdown.Kind.BLOCK, BuiltInRegistries.BLOCK.getKey(ModRegistry.NUCLEAR_WASTE_BARREL).toString(), Vec3.atCenterOf(blockPos), value);
+						breakdown.line(Component.translatable("commands.radiation.check.barrel",
 								String.format(Locale.ROOT, "%d %d %d", barrel.x, barrel.y, barrel.z), String.format(Locale.ROOT, "%.2f", value)));
 					}
 				}

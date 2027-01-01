@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.19.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.20.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -46,7 +46,7 @@ Rad bauen sich nicht von selbst ab (wie in Fallout). Du brauchst RadAway, oder d
 
 | Gegenstand | Was er tut | Rezept |
 |------|--------------|--------|
-| **Geigerzähler** | Rechtsklick für eine genaue Messung: Umgebungsstrahlung, was du aufnimmst, Schutz, Zustand. In der Hand zeigt er den Messer an. **Schleichen + Rechtsklick auf den Boden oder auf Wasser** misst nur die Kontamination dieses Felds (seit 1.10.1). | Kupferbarren (oben rechts), Eisen / Glasscheibe / Eisen, gelber Farbstoff / Redstone / gelber Farbstoff |
+| **Geigerzähler** | Rechtsklick für eine genaue Messung: Umgebungsstrahlung, was du aufnimmst, Schutz, Zustand und seit 1.20.0 auch, [woher die Strahlung kommt](#verstrahlter-boden-und-verstrahltes-wasser). In der Hand zeigt er den Messer an. **Schleichen + Rechtsklick auf den Boden oder auf Wasser** misst nur die Kontamination dieses Felds (seit 1.10.1). | Kupferbarren (oben rechts), Eisen / Glasscheibe / Eisen, gelber Farbstoff / Redstone / gelber Farbstoff |
 | **Dekontaminationssprüher** | Rechtsklick auf Wasser füllt ihn, Rechtsklick gedrückt halten auf verstrahltem Boden wäscht ihn ab (seit 1.10.0, siehe [Verstrahlter Boden und verstrahltes Wasser](#verstrahlter-boden-und-verstrahltes-wasser)) | Haken (oben rechts), Eisen / Kolben / Eisen, gelber Farbstoff / Eimer / gelber Farbstoff |
 | **Feldflasche** | Fünf Portionen Wasser: Rechtsklick auf Wasser füllt sie, Rechtsklick gedrückt halten trinkt eine (seit 1.11.0, siehe [Durst](#durst-und-trinkwasser)) | Eisenklumpen (oben Mitte), Leder / Leder an den Seiten, drei Eisenbarren unten |
 | **Plastikflasche**, **Wasser**, **Schmutzwasser**, **Aufbereitetes Wasser** | Eine an Wasser gefüllte Plastikflasche enthält Wasser (Schmutzwasser, wenn das Wasser verstrahlt ist); der Wasseraufbereiter füllt sie mit aufbereitetem Wasser. Beides trinkt man wie einen Trank (eine Portion), die leere Flasche bleibt (seit 1.12.0) | Schleimball (oben Mitte), getrockneter Seetang an den Seiten und unten entlang → 4 |
@@ -355,7 +355,14 @@ Trümmer eingeschlossen. Er ist so stark wie vorher und klingt genauso ab, je kl
 findet ihn die Sonde, und der Sprüher wäscht ihn ab. Mehrere Detonationen addieren sich. Tiefes Wasser schirmt ab, solange du
 daneben stehst; Pfützen bis drei Blöcke Tiefe tun das nur teilweise.
 
-**Messen.** Der Messer des Geigerzählers zeigt alles, was dich erreicht, den Boden eingeschlossen. Um den Boden
+**Woher kommt sie?** Mach mit dem Geigerzähler einen Rechtsklick (seit 1.20.0), und er zählt auf, was dich bestrahlt, das
+Stärkste zuerst, jeweils mit Dosisleistung und Anteil: den **Boden** und das **Wasser** um dich herum (Fallout, durch Neutronen
+aktiviert, Kernwaffendetonation, verschüttete Spaltprodukte), eine radioaktive Wolke in der **Luft**, strahlende **Blöcke** wie
+Atommüllfässer, radioaktive Gegenstände, Behälter und Fahrzeuge, Zonen und Quellen der Admins und verstrahltes Wasser, das du
+beim Tauchen schluckst. Was an einer bestimmten Stelle sitzt, bekommt Entfernung und Richtung, z. B. „Atommüllfass, 4 m
+westlich“. Wände dazwischen sind eingerechnet, du siehst also, was wirklich bei dir ankommt.
+
+**Den Boden messen.** Der Messer des Geigerzählers zeigt alles, was dich erreicht, den Boden eingeschlossen. Um den Boden
 selbst zu messen, **schleiche und mach mit dem Geigerzähler einen Rechtsklick auf den Boden (oder Wasser)** (seit 1.10.1):
 Er misst das 4x4-Feld, auf das du zeigst - seine Dosisleistung einen Meter über einer gleichmäßigen Fläche davon, aufgeteilt
 in Fallout (klingt ab) und dauerhafte Kontamination (verschüttete Spaltprodukte, bleibt bis zum Abwaschen) - und das
@@ -702,7 +709,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.19.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.20.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

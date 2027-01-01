@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
 import java.util.Locale;
 
 /**
- * Right-click for a detailed reading. Carrying it shows the rad meter and, if the server requires it, enables the RAD/s
+ * Right-click for a detailed reading and what the radiation comes from. Carrying it shows the rad meter and, if the server requires it, enables the RAD/s
  * readout. Sneak + right-click on the ground or on water reads the contamination of that patch alone (Radiation 1.10's
  * contaminated ground and water), whatever else radiates around.
  */
@@ -31,7 +31,11 @@ public class GeigerCounterItem extends Item {
 		}
 		if (player instanceof ServerPlayer serverPlayer) {
 			RadiationConfig config = RadiationConfig.get();
-			float raw = RadiationTracker.exposureAt(serverPlayer.level(), RadiationTracker.bodyCenter(serverPlayer), null);
+			net.minecraft.world.phys.Vec3 body = RadiationTracker.bodyCenter(serverPlayer);
+			dev.radiation.world.Breakdown breakdown = new dev.radiation.world.Breakdown(body);
+			float raw = RadiationTracker.analyse(serverPlayer.level(), body, breakdown);
+			float swallowed = RadiationTracker.swallowed(serverPlayer, config);
+			breakdown.swallowed(swallowed);
 			float protection = RadiationTracker.protection(serverPlayer, config);
 			float rads = RadiationTracker.getRads(serverPlayer);
 			int stage = config.stageIndexFor(rads);
@@ -39,12 +43,13 @@ public class GeigerCounterItem extends Item {
 
 			serverPlayer.sendSystemMessage(Component.translatable("message.radiation.reading.header").withStyle(ChatFormatting.GOLD));
 			serverPlayer.sendSystemMessage(Component.translatable("message.radiation.reading.ambient",
-					String.format(Locale.ROOT, "%.2f", raw), String.format(Locale.ROOT, "%.2f", raw * (1 - protection))).withStyle(ChatFormatting.YELLOW));
+					String.format(Locale.ROOT, "%.2f", raw), String.format(Locale.ROOT, "%.2f", raw * (1 - protection) + swallowed)).withStyle(ChatFormatting.YELLOW));
 			serverPlayer.sendSystemMessage(Component.translatable("message.radiation.reading.absorbed",
 					String.format(Locale.ROOT, "%.0f", rads), String.format(Locale.ROOT, "%.0f", config.maxRads)).withStyle(ChatFormatting.RED));
 			serverPlayer.sendSystemMessage(Component.translatable("message.radiation.reading.protection",
 					String.format(Locale.ROOT, "%.0f", protection * 100)).withStyle(ChatFormatting.AQUA));
 			serverPlayer.sendSystemMessage(Component.translatable("message.radiation.reading.condition", condition).withStyle(ChatFormatting.GRAY));
+			breakdown.describe().forEach(serverPlayer::sendSystemMessage);
 			serverPlayer.getCooldowns().addCooldown(player.getItemInHand(hand), 20);
 			level.playSound(null, player.getX(), player.getY(), player.getZ(), ModRegistry.GEIGER_CLICK, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
 		}
@@ -96,6 +101,6 @@ public class GeigerCounterItem extends Item {
 	}
 
 	private static String fmt(float rads) {
-		return String.format(Locale.ROOT, rads >= 10 ? "%.1f" : rads >= 0.1 ? "%.2f" : "%.4f", rads);
+		return dev.radiation.world.Breakdown.format(rads);
 	}
 }
