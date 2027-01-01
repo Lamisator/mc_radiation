@@ -48,6 +48,7 @@ loom {
 			if (name == "clientGameTest") {
 				vmArg "-Dradiation.map=" + (project.findProperty("map") ?: "")
 				vmArg "-Dradiation.scene=" + (project.findProperty("scene") ?: "")
+				vmArg "-Dradiation.seed=" + (project.findProperty("seed") ?: "73")
 				vmArg "-Dradiation.mapShots=" + (project.findProperty("mapShots") ?: "")
 				vmArg "-Dradiation.renderDistance=" + (project.findProperty("renderDistance") ?: "10")
 				if (project.hasProperty("kioskOnly")) {

@@ -1,0 +1,508 @@
+package dev.radiation.gametest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.radiation.client.vault.VaultBuilderScreen;
+import dev.radiation.vault.SlidingDoorBlock;
+import dev.radiation.vault.VaultBlocks;
+import dev.radiation.vault.VaultBuilderBlock;
+import dev.radiation.vault.VaultDoorBlock;
+import dev.radiation.vault.VaultDoorBlockEntity;
+import dev.radiation.vault.VaultDoorPartBlock;
+import dev.radiation.vault.build.VaultConstruction;
+import dev.radiation.vault.build.VaultPlan;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.AABB;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * The vault builder, used the way an operator does: place it, right-click, choose in the menu, build, walk through, undo.
+ * {@code -Pscene=} builder_air (every room, hanging in the air, -PwithGridworks), builder_ground (the standard vault on
+ * the ground, something in the way, no permission), builder_nogrid (without Gridworks), builder_world (real terrain).
+ */
+public class VaultBuilderTour implements FabricClientGameTest {
+	private ClientGameTestContext context;
+	private TestSingleplayerContext sp;
+	private BlockPos builder;
+	private int depth;
+	private int failures;
+	/** What lay around in the world before. */
+	private final Set<java.util.UUID> clutter = new HashSet<>();
+	private int reach = 125;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		String scene = System.getProperty("radiation.scene", "");
+		if (!scene.startsWith("builder_")) {
+			return;
+		}
+		this.context = context;
+		context.getInput().resizeWindow(1280, 720);
+		boolean flat = !scene.equals("builder_world");
+		try (TestSingleplayerContext sp = context.worldBuilder().setUseConsistentSettings(true).adjustSettings(s -> {
+			s.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(flat ? WorldPresets.FLAT : WorldPresets.NORMAL)).findFirst()
+					.ifPresent(s::setWorldType);
+			if (!flat) {
+				s.setSeed(System.getProperty("radiation.seed", "73"));
+			}
+		}).create()) {
+			this.sp = sp;
+			sp.getConnection().waitForChunksRender();
+			for (String c : new String[]{"time set 6000", "weather clear", "gamerule advance_time false", "gamerule advance_weather false",
+					"gamerule send_command_feedback false", "gamemode creative @a",
+					"gamerule spawn_mobs false", "difficulty peaceful", "gamerule random_tick_speed 0"}) {
+				sp.getServer().runCommand(c);
+			}
+			int y = sp.getServer().computeOnServer(server -> {
+				ServerLevel level = server.overworld();
+				int top = flat ? scene.equals("builder_air") ? 20 : level.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0)
+						: level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0);
+				for (BlockPos p : BlockPos.betweenClosed(-2, top - 1, -4, 2, top - 1, 1)) {
+					level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				}
+				for (BlockPos p : BlockPos.betweenClosed(-1, top, -4, 1, top + 3, 1)) {
+					level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+				}
+				ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+				p.teleportTo(0.5, top, -1.2);
+				p.getInventory().setItem(0, new ItemStack(VaultBlocks.VAULT_BUILDER));
+				p.getInventory().setSelectedSlot(0);
+				return top;
+			});
+			this.builder = new BlockPos(0, y, 0);
+			context.waitTicks(30);
+			context.getInput().lookAt(this.builder.below());
+			context.waitTicks(5);
+			context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+			context.waitTicks(10);
+			this.check(sp.getServer().computeOnServer(server -> server.overworld().getBlockState(this.builder).isAir()), "only operators can place it");
+			this.operator(true);
+			context.waitTicks(5);
+			switch (scene) {
+				case "builder_air" -> this.air();
+				case "builder_ground" -> this.ground();
+				case "builder_nogrid" -> this.build("nogrid", 7);
+				default -> this.build("world", 11);
+			}
+			System.out.println("[vault-builder] " + scene + " done, " + this.failures + " failed");
+		}
+	}
+
+	private void check(boolean ok, String what) {
+		if (!ok) {
+			this.failures++;
+		}
+		System.out.println("[vault-builder] " + (ok ? "PASS " : "FAIL ") + what);
+	}
+
+	// ------------------------------------------------------------------ scenes
+
+	private void air() {
+		this.placeBuilder();
+		this.openMenu();
+		this.shot("menu");
+		for (VaultPlan.Room r : new VaultPlan.Room[]{VaultPlan.Room.HYDROPONICS, VaultPlan.Room.SECURITY, VaultPlan.Room.CLASSROOM, VaultPlan.Room.WORKSHOP,
+				VaultPlan.Room.RECREATION}) {
+			this.click(20, 20 + 43 + 11 * (r.ordinal()) + 5);
+		}
+		this.click(7 + 127, 20 + 28 + 6);      // one more quarters
+		this.move(200, 50);
+		this.shot("menu_all");
+		VaultPlan plan = this.plan();
+		this.check(plan.rooms().size() == 12 && plan.quarters() == 3 && plan.depth() == 16, "clicks reach the plan: " + plan);
+		this.build(plan, "air", 13);
+	}
+
+	private void ground() {
+		this.placeBuilder();
+		// a chest with something in it where the vault is to go
+		BlockPos chest = new BlockPos(3, this.builder.getY(), 14);
+		this.sp.getServer().runOnServer(server -> {
+			server.overworld().setBlock(chest, Blocks.CHEST.defaultBlockState(), Block.UPDATE_ALL);
+			((Container) server.overworld().getBlockEntity(chest)).setItem(5, new ItemStack(Items.DIAMOND, 7));
+		});
+		Map<BlockPos, BlockState> before = this.record();
+		this.openMenu();
+		VaultPlan plan = this.plan();
+		this.check(plan.depth() == 0, "no depth left on the floor of the world: " + plan.depth());
+		this.pressBuild();
+		this.context.waitTicks(40);
+		this.shot("in_the_way");
+		this.check(this.context.computeOnClient(mc -> mc.gui.screen() instanceof VaultBuilderScreen) && this.changed(before) == 0, "asks before it builds over a chest");
+		this.pressBuild();
+		this.waitUntilBuilt(plan);
+		this.inspect(plan, "ground", 5);
+		this.undo(before, "ground");
+		ItemStack back = this.sp.getServer().computeOnServer(server -> ((Container) server.overworld().getBlockEntity(chest)).getItem(5).copy());
+		this.check(back.is(Items.DIAMOND) && back.getCount() == 7, "the chest is back with its contents: " + back);
+
+		// nobody but operators
+		this.operator(false);
+		this.context.waitTicks(5);
+		boolean allowed = this.sp.getServer().computeOnServer(server -> VaultConstruction.allowed(server.getPlayerList().getPlayers().get(0)));
+		this.rightClickBuilder();
+		boolean screen = this.context.computeOnClient(mc -> mc.gui.screen() != null);
+		this.check(!allowed && !screen, "without operator rights: allowed " + allowed + ", menu opens " + screen);
+		this.sp.getServer().runOnServer(server -> VaultConstruction.request(server.getPlayerList().getPlayers().get(0), this.builder, plan, false, true));
+		this.context.waitTicks(40);
+		this.check(this.changed(before) == 0, "nor does a request without the menu build anything");
+	}
+
+	private void build(String name, int roomsAtLeast) {
+		this.placeBuilder();
+		this.openMenu();
+		this.shot(name + "_menu");
+		this.build(this.plan(), name, Math.min(roomsAtLeast, 5));
+	}
+
+	private void build(VaultPlan plan, String name, int rooms) {
+		this.reach = plan.endZ() + 3;
+		// let the land settle where nobody has been yet (bushes that cannot stand drop sticks)
+		for (int z : new int[]{this.reach / 3, this.reach * 3 / 4, 0}) {
+			this.sp.getServer().runCommand("gamemode " + (z == 0 ? "creative" : "spectator") + " @a");
+			this.sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(0.5, this.builder.getY(), z == 0 ? -1.8 : z));
+			this.context.waitTicks(60);
+		}
+		Map<BlockPos, BlockState> before = this.record();
+		this.before = before;
+		this.openMenuAgain(plan);
+		this.pressBuild();
+		this.waitUntilBuilt(plan);
+		this.check(this.items() == 0, "building drops nothing");
+		this.inspect(plan, name, rooms);
+		this.undo(before, name);
+	}
+
+	// ------------------------------------------------------------------ steps
+
+	private void placeBuilder() {
+		this.context.getInput().lookAt(this.builder.below());
+		this.context.waitTicks(5);
+		this.context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		this.context.waitTicks(10);
+		BlockState s = this.sp.getServer().computeOnServer(server -> server.overworld().getBlockState(this.builder));
+		this.check(s.getBlock() instanceof VaultBuilderBlock && VaultBuilderBlock.forward(s) == Direction.SOUTH, "placed, facing the player: " + s);
+		this.shot("block");
+	}
+
+	private void rightClickBuilder() {
+		this.sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(0.5, this.builder.getY(), -1.8));
+		this.context.waitTicks(10);
+		this.context.getInput().lookAt(this.builder);
+		this.context.waitTicks(5);
+		this.context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+		this.context.waitTicks(10);
+	}
+
+	private void operator(boolean on) {
+		this.sp.getServer().runOnServer(server -> ((net.minecraft.client.server.IntegratedServer) server).setWorldAllowCommands(on));
+	}
+
+	private void openMenu() {
+		this.rightClickBuilder();
+		this.check(this.context.computeOnClient(mc -> mc.gui.screen() instanceof VaultBuilderScreen), "a right-click opens the menu");
+	}
+
+	/** The menu closes on a journey; it opens with the standard plan, or with the one that was sent before. */
+	private void openMenuAgain(VaultPlan plan) {
+		this.context.runOnClient(mc -> mc.gui.setScreen(new VaultBuilderScreen(new dev.radiation.network.VaultBuilderStatePayload(this.builder, plan, 40,
+				FabricLoader.getInstance().isModLoaded("gridworks"), false, 0))));
+		this.context.waitTicks(3);
+	}
+
+	private VaultPlan plan() {
+		return this.context.computeOnClient(mc -> ((VaultBuilderScreen) mc.gui.screen()).plan());
+	}
+
+	/** Moves the mouse to a point of the menu (from its top left corner). */
+	private void move(int x, int y) {
+		double[] p = this.context.computeOnClient(mc -> {
+			double scale = mc.getWindow().getGuiScale();
+			return new double[]{((mc.gui.screen().width - VaultBuilderScreen.W) / 2 + x) * scale, ((mc.gui.screen().height - VaultBuilderScreen.H) / 2 + y) * scale};
+		});
+		this.context.getInput().setCursorPos(p[0], p[1]);
+		this.context.waitTicks(2);
+	}
+
+	private void click(int x, int y) {
+		this.move(x, y);
+		this.context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		this.context.waitTicks(2);
+	}
+
+	private void pressBuild() {
+		this.click(230, VaultBuilderScreen.H - 14);
+	}
+
+	private BlockPos at(int z, int y, int x) {
+		return this.builder.offset(-x, y - this.depth, z);
+	}
+
+	private void waitUntilBuilt(VaultPlan plan) {
+		this.depth = plan.depth();
+		VaultConstruction.lastDropped = -1;
+		long t = System.nanoTime();
+		for (int i = 0; i < 200 && VaultConstruction.lastDropped < 0; i++) {
+			this.context.waitTicks(10);
+		}
+		this.check(VaultConstruction.lastDropped == 0 && VaultConstruction.lastUnknown == 0, "built in " + (System.nanoTime() - t) / 1_000_000 + " ms; fittings without hold "
+				+ VaultConstruction.lastDropped + ", unknown blocks " + VaultConstruction.lastUnknown);
+		this.context.waitTicks(60);
+	}
+
+	private void inspect(VaultPlan plan, String name, int rooms) {
+		boolean grid = FabricLoader.getInstance().isModLoaded("gridworks");
+		int end = plan.endZ();
+		// lamps (those far from every player stay as they are, so stand in the middle)
+		this.sp.getServer().runCommand("gamemode spectator @a");
+		BlockPos middle = this.at(end * 2 / 3, 1, 0);
+		this.sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(middle.getX() + 0.5, middle.getY(), middle.getZ() + 0.5));
+		this.context.waitTicks(80);
+		Map<String, int[]> lamps = this.sp.getServer().computeOnServer(server -> {
+			Map<String, int[]> m = new TreeMap<>();
+			for (BlockPos p : BlockPos.betweenClosed(this.at(1, -4, -13), this.at(end + 2, 14 + this.depth, 13))) {
+				BlockState s = server.overworld().getBlockState(p);
+				String id = BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString();
+				if (id.startsWith("gridworks:") && s.hasProperty(BlockStateProperties.LIT)) {
+					int[] n = m.computeIfAbsent(id, k -> new int[2]);
+					n[s.getValue(BlockStateProperties.LIT) ? 0 : 1]++;
+					if (!s.getValue(BlockStateProperties.LIT) && !id.equals("gridworks:generator")) {
+						System.out.println("[vault-builder]   dark: " + id + " at z " + (p.getZ() - this.builder.getZ()) + ", y " + (p.getY() - this.builder.getY() + this.depth)
+								+ ", x " + (this.builder.getX() - p.getX()));
+					}
+				} else if (id.equals("radiation:vault_light_panel")) {
+					m.computeIfAbsent(id, k -> new int[2])[0]++;
+				}
+			}
+			return m;
+		});
+		StringBuilder b = new StringBuilder();
+		lamps.forEach((k, v) -> b.append(k).append(' ').append(v[0]).append('/').append(v[0] + v[1]).append("  "));
+		boolean allLit = lamps.entrySet().stream().allMatch(e -> e.getKey().equals("gridworks:generator") || e.getValue()[1] == 0);
+		this.check(allLit && lamps.containsKey("gridworks:light_panel") == grid && (grid || lamps.containsKey("radiation:vault_light_panel")), "lamps lit: " + b);
+		if (grid) {
+			String water = this.sp.getServer().computeOnServer(server -> {
+				for (BlockPos p : BlockPos.betweenClosed(this.at(1, 0, -13), this.at(end, 1, 13))) {
+					if (server.overworld().getBlockEntity(p) instanceof dev.radiation.purifier.WaterPurifierBlockEntity be) {
+						return "tank " + be.tank();
+					}
+				}
+				return "none";
+			});
+			this.check(water.startsWith("tank") && !water.equals("tank 0"), "the water purifier pumps (that takes power): " + water);
+		}
+		// on foot from in front of the block into every room
+		Set<BlockPos> walked = this.sp.getServer().computeOnServer(server -> this.walk(server.overworld(), end));
+		int reached = 0;
+		StringBuilder missing = new StringBuilder();
+		for (VaultPlan.Box box : plan.boxes()) {
+			boolean up = box.room() == VaultPlan.Room.OVERSEER && plan.officeUpstairs();
+			boolean ok = false;
+			for (int z = box.z0(); z <= box.z1(); z++) {
+				for (int x = box.x0(); x <= box.x1(); x++) {
+					ok |= walked.contains(this.at(z, up ? 6 : 0, x));
+				}
+			}
+			if (ok && box.room() != null) {
+				reached++;
+			} else if (!ok && !(box.room() == null && box.z0() == 2)) {
+				missing.append(box).append(' ');
+			}
+		}
+		this.check(missing.isEmpty() && reached >= rooms, reached + " rooms can be walked to; not: " + missing);
+		// closed hull: nothing but heavy concrete outside of it, and no water or lava gets out
+		int leaks = this.sp.getServer().computeOnServer(server -> this.fluidLeaks(server.overworld(), end));
+		this.check(leaks == 0, "flowing water or lava inside: " + leaks);
+		this.check(this.items() == 0, "nothing lies around: " + this.items() + " items");
+		BlockPos door = this.at(plan.depth() == 0 ? 9 : 10 + plan.depth(), 2, 0);
+		this.check(this.sp.getServer().computeOnServer(server -> server.overworld().getBlockEntity(door) instanceof VaultDoorBlockEntity d && d.number() == plan.number()),
+				"the door has its number");
+
+		// pictures
+		this.view(name + "_entrance", 0.5, this.builder.getY() + 1, -5, this.builder.above());
+		int zd = plan.depth() == 0 ? 9 : 10 + plan.depth();
+		if (plan.depth() > 0) {
+			this.inside(name + "_stairs", 3, plan.depth() - 1, 0, 3 + plan.depth(), 0, 0);
+		}
+		this.inside(name + "_antechamber", zd - 6, 0, -3, zd, 2, 0);
+		this.sp.getServer().runOnServer(server -> ((VaultDoorBlockEntity) server.overworld().getBlockEntity(door)).setOpen(true));
+		this.context.waitTicks(190);
+		this.inside(name + "_door_open", zd - 6, 0, -3, zd, 2, 0);
+		this.inside(name + "_gear_room", zd + 8, 0, 6, zd, 2, -2);
+		int zg = zd + 9;
+		if (plan.has(VaultPlan.Room.ATRIUM)) {
+			this.inside(name + "_atrium", zg + 1, 0, 7, zg + 14, 4, -4);
+			this.inside(name + "_atrium_back", zg + 13, 6, 5, zg + 2, 1, -3);
+		}
+		int zw = zg + (plan.has(VaultPlan.Room.ATRIUM) ? 16 : 0);
+		if (plan.officeUpstairs()) {
+			this.inside(name + "_office", zw + 8, 6, -4, zw, 6, 2);
+			this.inside(name + "_office_desk", zw + 1, 6, -3, zw + 7, 6, 1);
+		}
+		this.inside(name + "_corridor", zw + 1, 0, 0, end, 1, 0);
+		int i = 0;
+		for (VaultPlan.Box box : plan.boxes()) {
+			if (box.room() == null || box.room() == VaultPlan.Room.ATRIUM || box.x0() == -5) {
+				continue;
+			}
+			int inward = box.x0() > 0 ? 1 : -1;
+			int near = inward > 0 ? box.x0() : box.x1();
+			int c = (box.z0() + box.z1()) / 2;
+			this.inside(name + "_room" + i++ + "_" + box.room().name().toLowerCase(java.util.Locale.ROOT), c + inward, 0, near, c - 2 * inward, 0, near + 6 * inward);
+			if (box.room() == VaultPlan.Room.POWER || box.room() == VaultPlan.Room.WATER) {
+				this.inside(name + "_room_back_" + box.room().name().toLowerCase(java.util.Locale.ROOT), c, 0, near + 7 * inward, c, 1, near);
+			}
+		}
+		if (name.equals("air")) {
+			this.view(name + "_outside", -60, this.builder.getY() + 20, 20, new BlockPos(0, this.builder.getY() - 12, end / 2));
+		}
+	}
+
+	/** Cells a player can stand in, starting in front of the builder; doors count as open. */
+	private Set<BlockPos> walk(ServerLevel level, int end) {
+		Set<BlockPos> seen = new HashSet<>();
+		ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+		BlockPos start = this.builder.offset(1, 0, 0);
+		seen.add(start);
+		queue.add(start);
+		while (!queue.isEmpty()) {
+			BlockPos p = queue.poll();
+			for (Direction d : Direction.Plane.HORIZONTAL) {
+				for (int dy = 1; dy >= -1; dy--) {
+					BlockPos q = p.relative(d).above(dy);
+					int z = q.getZ() - this.builder.getZ();
+					if (z < 0 || z > end || Math.abs(q.getX() - this.builder.getX()) > 12 || seen.contains(q) || !this.free(level, q) || !this.free(level, q.above()) || this.free(level, q.below())
+							|| dy == 1 && !this.free(level, p.above(2)) || dy == -1 && !this.free(level, q.above(2))) {
+						continue;
+					}
+					// a step up of a whole block takes a jump; only stairs count
+					if (dy == 1 && !(level.getBlockState(q.below()).getBlock() instanceof net.minecraft.world.level.block.StairBlock)) {
+						continue;
+					}
+					seen.add(q.immutable());
+					queue.add(q.immutable());
+				}
+			}
+		}
+		return seen;
+	}
+
+	private boolean free(ServerLevel level, BlockPos p) {
+		BlockState s = level.getBlockState(p);
+		if (s.getBlock() instanceof SlidingDoorBlock || s.getBlock() instanceof VaultDoorBlock || s.getBlock() instanceof VaultDoorPartBlock) {
+			return true;
+		}
+		var shape = s.getCollisionShape(level, p);
+		return shape.isEmpty() || shape.max(Direction.Axis.Y) <= 0.1;
+	}
+
+	private int fluidLeaks(ServerLevel level, int end) {
+		int n = 0;
+		for (BlockPos p : BlockPos.betweenClosed(this.at(1, -4, -13), this.at(end + 2, 14, 13))) {
+			var f = level.getFluidState(p);
+			if (!f.isEmpty() && !f.isSource() && this.before.get(p) != level.getBlockState(p)) {
+				n++;
+			}
+		}
+		return n;
+	}
+
+	private int items() {
+		return this.sp.getServer().computeOnServer(server -> {
+			var list = new java.util.ArrayList<>(server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(this.builder).inflate(130)));
+			list.removeIf(e -> this.clutter.contains(e.getUUID()) || Math.abs(e.getX() - this.builder.getX()) > 14 || e.getZ() < -4 || e.getZ() > this.reach);
+			list.forEach(e -> System.out.println("[vault-builder]   lying around: " + e.getItem() + " at " + e.blockPosition().subtract(this.builder).toShortString()));
+			return list.size();
+		});
+	}
+
+	private Map<BlockPos, BlockState> before = Map.of();
+
+	private Map<BlockPos, BlockState> record() {
+		this.sp.getServer().runOnServer(server -> server.overworld().getEntitiesOfClass(ItemEntity.class, new AABB(this.builder).inflate(130))
+				.forEach(e -> this.clutter.add(e.getUUID())));
+		return this.sp.getServer().computeOnServer(server -> {
+			Map<BlockPos, BlockState> m = new HashMap<>();
+			for (BlockPos p : BlockPos.betweenClosed(this.builder.offset(-15, -22, -3), this.builder.offset(15, 16, this.reach))) {
+				if (!server.overworld().isOutsideBuildHeight(p)) {
+					m.put(p.immutable(), server.overworld().getBlockState(p));
+				}
+			}
+			return m;
+		});
+	}
+
+	private int changed(Map<BlockPos, BlockState> before) {
+		return this.sp.getServer().computeOnServer(server -> {
+			int n = 0;
+			for (var e : before.entrySet()) {
+				BlockState now = server.overworld().getBlockState(e.getKey());
+				if (now != e.getValue()) {
+					if (n++ < 5) {
+						System.out.println("[vault-builder]   changed at " + e.getKey().subtract(this.builder).toShortString() + ": " + e.getValue() + " -> " + now);
+					}
+				}
+			}
+			return n;
+		});
+	}
+
+	private void undo(Map<BlockPos, BlockState> before, String name) {
+		this.sp.getServer().runCommand("gamemode creative @a");
+		this.openMenu();
+		this.shot(name + "_undo_menu");
+		this.pressBuild();
+		this.shot(name + "_undo_confirm");
+		this.pressBuild();
+		this.context.waitTicks(200);
+		int left = this.changed(before);
+		this.check(left == 0, "undo leaves " + left + " of " + before.size() + " blocks different");
+		this.check(this.items() == 0, "undo drops nothing: " + this.items() + " items");
+		this.view(name + "_after_undo", 0.5, this.builder.getY() + 1, -5, this.builder.above());
+	}
+
+	// ------------------------------------------------------------------ pictures
+
+	private void inside(String name, int z, int y, int x, int tz, int ty, int tx) {
+		BlockPos p = this.at(z, y, x);
+		this.view(name, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, this.at(tz, ty, tx));
+	}
+
+	private void view(String name, double x, double y, double z, BlockPos target) {
+		this.sp.getServer().runCommand("gamemode spectator @a");
+		this.sp.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).teleportTo(x, y, z));
+		this.context.waitTicks(12);
+		this.context.getInput().lookAt(target);
+		this.context.waitTicks(4);
+		this.sp.getConnection().waitForChunksRender();
+		this.context.waitTicks(4);
+		this.shot(name);
+	}
+
+	private void shot(String name) {
+		this.context.takeScreenshot("builder_" + name);
+	}
+}

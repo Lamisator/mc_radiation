@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.13.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.15.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -95,6 +95,28 @@ Version 1.2.0 adds everything you need to build a Fallout-style fallout shelter.
 ![A vault room with light panels, neon tubes, striped walls, a floor grate and sliding doors](docs/img/vault_room.jpg)
 
 ![A double sliding door halfway up](docs/img/vault_sliding_door.jpg)
+
+### Vault Builder
+
+Since 1.15.0, for **operators only**. This block builds a whole vault in a few seconds: place it, right-click it, choose the rooms, press **Build**. The vault is built behind the block, away from you. Find it in the creative tab, or use `/give @s radiation:vault_builder`.
+
+![The menu of the vault builder with every room switched on and the floor plan on the right](docs/img/vault_builder_menu.jpg)
+
+- **Always there:** an antechamber, the cog door with its number, consoles and alarm lights, and the gear room behind it.
+- **Your choice:** atrium, generator room, overseer's office, cafeteria, clinic, water plant, hydroponics, storage, security with a cell, classroom, workshop, recreation room, and up to four quarters. With an atrium, the overseer's office lies above the corridor, with a window over the hall and a staircase to its gallery. Every room has a sign and a sliding door.
+- **Depth:** at 0 the vault starts right in front of you, which suits a mine or a hillside. Deeper, a staircase leads down to it, up to 40 blocks. The menu suggests 16 where the land in front of you is too low to cover it. Hold Shift to change number and depth in steps of ten.
+- **Furniture and supplies** can be left out.
+- **Shielding:** vault panels inside, a closed hull of heavy concrete outside. It holds back radiation, water and lava.
+
+**Wiring.** With [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 installed, the vault is fully wired. A 100 A cable runs under the floor along the whole vault; in the corridor you can see it through the grating. Each room has its own 10 A breaker beside the door, which is also its light switch, and wall cable from there to the lamps. In the **generator room**, two Lava Generators (4 kW) over sealed lava pools run without fuel and two half-charged Grid Battery Storages cover outages. For emergencies, a fuel generator waits behind an open breaker. All of it goes through a meter and a 63 A main breaker, and a control room display shows the state. Leave that room out and the lamps stay dark until you connect 230 V to the cable under the floor. Without Gridworks, the vault gets lamps that need no power.
+
+![The generator room: battery storage, emergency generator and the bus under the ceiling](docs/img/vault_builder_power.jpg)
+
+![The atrium seen from the gallery](docs/img/vault_builder_atrium.jpg)
+
+![The corridor, with the main cable under the grating](docs/img/vault_builder_corridor.jpg)
+
+**Undo.** Use the block again and press **Undo**: the vault goes and everything is as it was before, including chests and what was in them. Whatever has been put into the vault since is lost. The record lies in the world folder (`radiation/vaults`), so this works after a restart too. Each block builds one vault; place another for the next. If chests or machines are in the way, the menu says so and asks before it builds over them.
 
 ### Vault recipes
 
@@ -557,7 +579,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.11.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.15.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

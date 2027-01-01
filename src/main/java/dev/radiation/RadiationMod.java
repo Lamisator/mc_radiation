@@ -46,6 +46,10 @@ public class RadiationMod implements ModInitializer {
 		PayloadTypeRegistry.clientboundPlay().register(dev.radiation.network.CloudPayload.TYPE, dev.radiation.network.CloudPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(VaultDoorSettingsPayload.TYPE, VaultDoorSettingsPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(dev.radiation.network.DrinkWaterPayload.TYPE, dev.radiation.network.DrinkWaterPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(dev.radiation.network.VaultBuilderStatePayload.TYPE, dev.radiation.network.VaultBuilderStatePayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(dev.radiation.network.VaultBuilderPayload.TYPE, dev.radiation.network.VaultBuilderPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(dev.radiation.network.VaultBuilderPayload.TYPE, (payload, context) ->
+				dev.radiation.vault.build.VaultConstruction.request(context.player(), payload.pos(), payload.plan(), payload.undo(), payload.force()));
 		ServerPlayNetworking.registerGlobalReceiver(dev.radiation.network.DrinkWaterPayload.TYPE,
 				(payload, context) -> dev.radiation.thirst.Thirst.sip(context.player()));
 		ServerPlayNetworking.registerGlobalReceiver(VaultDoorSettingsPayload.TYPE, (payload, context) -> {
@@ -64,6 +68,7 @@ public class RadiationMod implements ModInitializer {
 			dev.radiation.world.Clouds.load(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			dev.radiation.vault.build.VaultConstruction.finish(server);
 			dev.radiation.world.Clouds.unload();
 			dev.radiation.thirst.Thirst.clear();
 			RadiationTracker.onServerStopping(server);
@@ -75,6 +80,7 @@ public class RadiationMod implements ModInitializer {
 		// block tags decide what shields how well
 		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> RadiationTracker.clearAbsorptionCache());
 		ServerTickEvents.END_SERVER_TICK.register(RadiationTracker::tick);
+		ServerTickEvents.END_SERVER_TICK.register(dev.radiation.vault.build.VaultConstruction::tick);
 		ServerTickEvents.END_SERVER_TICK.register(dev.radiation.world.Clouds::tick);
 		ServerTickEvents.END_SERVER_TICK.register(dev.radiation.thirst.Thirst::tick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> RadiationTracker.onPlayerJoin(handler.getPlayer()));

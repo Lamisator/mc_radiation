@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.13.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.15.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -97,6 +97,28 @@ Version 1.2.0 bringt alles, was du für einen Atombunker im Stil von Fallout bra
 ![Ein Bunkerraum mit Lichtpaneelen, Neonröhren, gestreiften Wänden, einem Bodengitter und Schiebetüren](docs/img/vault_room.jpg)
 
 ![Eine doppelte Schiebetür, halb geöffnet](docs/img/vault_sliding_door.jpg)
+
+### Bunker-Baumeister
+
+Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden einen ganzen Bunker: Setz ihn, klick ihn mit rechts an, wähl die Räume und drück **Bauen**. Der Bunker entsteht hinter dem Block, von dir weg. Du findest den Block im Kreativ-Tab oder bekommst ihn mit `/give @s radiation:vault_builder`.
+
+![Das Menü des Bunker-Baumeisters mit allen Räumen und dem Grundriss rechts](docs/img/vault_builder_menu.jpg)
+
+- **Immer dabei:** ein Vorraum, das Zahnradtor mit seiner Nummer, Konsolen und Alarmleuchten und dahinter der Torraum.
+- **Nach Wahl:** Atrium, Generatorraum, Aufseherbüro, Cafeteria, Krankenstation, Wasserwerk, Hydroponik, Lager, Sicherheit mit Zelle, Klassenzimmer, Werkstatt, Freizeitraum und bis zu vier Quartiere. Mit Atrium liegt das Aufseherbüro über dem Gang, mit einem Fenster zur Halle und einer Treppe zu seiner Galerie. Jeder Raum hat ein Schild und eine Schiebetür.
+- **Tiefe:** Bei 0 beginnt der Bunker direkt vor dir, das passt in ein Bergwerk oder an einen Hang. Tiefer führt eine Treppe hinunter, bis zu 40 Blöcke. Das Menü schlägt 16 vor, wo das Gelände vor dir zu niedrig ist, um ihn zu bedecken. Mit Umschalt änderst du Nummer und Tiefe in Zehnerschritten.
+- **Möbel und Vorräte** kannst du weglassen.
+- **Abschirmung:** innen Bunkerplatten, außen eine geschlossene Hülle aus Schwerbeton. Sie hält Strahlung, Wasser und Lava ab.
+
+**Verkabelung.** Mit [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 ist der Bunker fertig verkabelt. Unter dem Boden läuft ein 100-A-Kabel durch den ganzen Bunker; im Gang siehst du es durch das Gitter. Jeder Raum hat neben der Tür seine eigene 10-A-Sicherung, die auch als Lichtschalter dient, und von dort Wandkabel zu den Lampen. Im **Generatorraum** laufen zwei Lavageneratoren (4 kW) über abgedichteten Lavabecken ohne Brennstoff, und zwei halb geladene Netz-Batteriespeicher überbrücken Ausfälle. Für Notfälle steht ein Generator hinter einer offenen Sicherung bereit. Alles läuft über einen Stromzähler und eine 63-A-Hauptsicherung, und ein Leitwarten-Display zeigt den Zustand. Ohne diesen Raum bleiben die Lampen dunkel, bis du 230 V an das Kabel unter dem Boden anschließt. Ohne Gridworks bekommt der Bunker Lampen, die keinen Strom brauchen.
+
+![Der Generatorraum: Batteriespeicher, Notgenerator und die Sammelschiene unter der Decke](docs/img/vault_builder_power.jpg)
+
+![Das Atrium, von der Galerie gesehen](docs/img/vault_builder_atrium.jpg)
+
+![Der Gang mit dem Hauptkabel unter dem Gitter](docs/img/vault_builder_corridor.jpg)
+
+**Rückgängig.** Benutz den Block noch einmal und drück **Rückgängig**: Der Bunker verschwindet, und alles ist wieder wie vorher, auch Truhen samt Inhalt. Was seither in den Bunker gekommen ist, geht verloren. Die Aufzeichnung liegt im Weltordner (`radiation/vaults`), es klappt also auch nach einem Neustart. Jeder Block baut einen Bunker; für den nächsten setzt du einen weiteren. Sind Truhen oder Maschinen im Weg, sagt es das Menü und fragt nach, bevor es sie überbaut.
 
 ### Bunker-Rezepte
 
@@ -576,7 +598,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.11.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.15.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

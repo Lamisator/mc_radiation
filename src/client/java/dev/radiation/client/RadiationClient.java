@@ -26,6 +26,8 @@ public class RadiationClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(RadiationStatusPayload.TYPE, (payload, context) -> ClientRadiationState.onStatus(payload));
 		ClientPlayNetworking.registerGlobalReceiver(RadiationSettingsPayload.TYPE, (payload, context) -> ClientRadiationState.onSettings(payload));
+		ClientPlayNetworking.registerGlobalReceiver(dev.radiation.network.VaultBuilderStatePayload.TYPE,
+				(payload, context) -> context.client().gui.setScreen(new dev.radiation.client.vault.VaultBuilderScreen(payload)));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientRadiationState.reset());
 		ClientPlayNetworking.registerGlobalReceiver(dev.radiation.network.CloudPayload.TYPE,
 				(payload, context) -> context.client().execute(() -> CloudRenderer.receive(payload)));

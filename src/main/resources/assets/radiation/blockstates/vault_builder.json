@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radiation:block/vault_builder"
+    },
+    "facing=east": {
+      "model": "radiation:block/vault_builder",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radiation:block/vault_builder",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radiation:block/vault_builder",
+      "y": 270
+    }
+  }
+}

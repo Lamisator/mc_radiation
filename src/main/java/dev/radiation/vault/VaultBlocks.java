@@ -81,6 +81,11 @@ public final class VaultBlocks {
 				.lightLevel(state -> light);
 	}
 
+	/** Operators only, like a command block; see {@link dev.radiation.vault.build.VaultConstruction}. */
+	public static final Block VAULT_BUILDER = block("vault_builder", VaultBuilderBlock::new, BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_YELLOW).strength(-1.0F, 3600000.0F).sound(SoundType.NETHERITE_BLOCK).noLootTable()
+			.pushReaction(PushReaction.IMMOVEABLE).lightLevel(state -> 7));
+
 	// --- items ---
 	public static final Item VAULT_DOOR_ITEM = blockItem(VAULT_DOOR, Rarity.EPIC, "block.radiation.vault_door.desc");
 	public static final Item VAULT_CONSOLE_ITEM = blockItem(VAULT_CONSOLE, Rarity.UNCOMMON, "block.radiation.vault_console.desc");
@@ -91,6 +96,7 @@ public final class VaultBlocks {
 				VAULT_LIGHT_PANEL, NEON_BLUE, NEON_YELLOW, NEON_WHITE)) {
 			blockItem(b, Rarity.COMMON, null);
 		}
+		blockItem(VAULT_BUILDER, Rarity.EPIC, "block.radiation.vault_builder.desc");
 	}
 
 	// --- block entities ---
@@ -125,7 +131,7 @@ public final class VaultBlocks {
 		if (loreKey != null) {
 			props.component(DataComponents.LORE, new ItemLore(List.of(Component.translatable(loreKey).withStyle(ChatFormatting.GRAY))));
 		}
-		BlockItem item = new BlockItem(block, props);
+		BlockItem item = block instanceof VaultBuilderBlock ? new VaultBuilderBlock.Item(block, props) : new BlockItem(block, props);
 		item.registerBlocks(Item.BY_BLOCK, item);
 		Registry.register(BuiltInRegistries.ITEM, key, item);
 		TAB_ITEMS.add(item);
