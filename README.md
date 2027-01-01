@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.15.0.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.16.0.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -106,7 +106,7 @@ Since 1.15.0, for **operators only**. This block builds a whole vault in a few s
 - **Your choice:** atrium, generator room, overseer's office, cafeteria, clinic, water plant, hydroponics, storage, security with a cell, classroom, workshop, recreation room, and up to four quarters. With an atrium, the overseer's office lies above the corridor, with a window over the hall and a staircase to its gallery. Every room has a sign and a sliding door.
 - **Depth:** at 0 the vault starts right in front of you, which suits a mine or a hillside. Deeper, a staircase leads down to it, up to 40 blocks. The menu suggests 16 where the land in front of you is too low to cover it. Hold Shift to change number and depth in steps of ten.
 - **Furniture and supplies** can be left out.
-- **Shielding:** vault panels inside, a closed hull of heavy concrete outside. It holds back radiation, water and lava.
+- **Shielding:** vault panels inside, a closed hull of two layers of heavy concrete outside (one before 1.16.0). It holds back radiation, blasts, water and lava, see below.
 
 **Wiring.** With [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 installed, the vault is fully wired. A 100 A cable runs under the floor along the whole vault; in the corridor you can see it through the grating. Each room has its own 10 A breaker beside the door, which is also its light switch, and wall cable from there to the lamps. In the **generator room**, two Lava Generators (4 kW) over sealed lava pools run without fuel and two half-charged Grid Battery Storages cover outages. For emergencies, a fuel generator waits behind an open breaker. All of it goes through a meter and a 63 A main breaker, and a control room display shows the state. Leave that room out and the lamps stay dark until you connect 230 V to the cable under the floor. Without Gridworks, the vault gets lamps that need no power.
 
@@ -115,6 +115,20 @@ Since 1.15.0, for **operators only**. This block builds a whole vault in a few s
 ![The atrium seen from the gallery](docs/img/vault_builder_atrium.jpg)
 
 ![The corridor, with the main cable under the grating](docs/img/vault_builder_corridor.jpg)
+
+**What an intact vault withstands** (since 1.16.0). Measured in the standard vault with the door closed:
+
+| Outside | Inside, in the worst room |
+|---|---|
+| A Tsar's ground zero, 250 rad/s all around | 0.001 rad/s |
+| A radiation zone of 100 rad/s | 0.01 rad/s |
+| A radioactive cloud of 100 rad/s right overhead | 0.01 rad/s |
+| Explosions of power 10 (TNT has 4) all over the hull and at the door | no damage |
+| Nuclear warheads beside it, up to a Tsar Bomba about 30 blocks from the outer wall (RedButton 1.13 or newer) | no damage, nobody hurt |
+
+With the door open, the gear room behind it gets 0.5 rad/s at that ground zero if the vault lies at ground level. A nuclear warhead that hits **right above** it tears the vault open if its crater gets that deep; a tactical nuke needs a depth of 20, a fission warhead 27 and a thermonuclear one 35 to leave a vault with an atrium whole. Nothing helps against a Tsar right overhead. Rooms behind the hole stay shielded by their own walls as far as they reach.
+
+Vaults built with 1.15 have the thinner hull; **Undo** and **Build** give them the new one.
 
 **Undo.** Use the block again and press **Undo**: the vault goes and everything is as it was before, including chests and what was in them. Whatever has been put into the vault since is lost. The record lies in the world folder (`radiation/vaults`), so this works after a restart too. Each block builds one vault; place another for the next. If chests or machines are in the way, the menu says so and asks before it builds over them.
 
@@ -143,8 +157,9 @@ the radiation:
 
 | Material | Absorbs per block | Left after 3 blocks |
 |---|---|---|
-| **Heavy Concrete**, iron/gold/netherite blocks, obsidian, vault doors | 97 % | 0.003 % |
-| **Reinforced Concrete**, all coloured concrete, vault walls | 90 % | 0.1 % |
+| **Vault Door** (closed) and **Vault Door Frame** (since 1.16.0) | 99.9 % | |
+| **Heavy Concrete**, iron/gold/netherite blocks, obsidian | 97 % | 0.003 % |
+| **Reinforced Concrete**, all coloured concrete, vault panels, closed Vault Sliding Doors | 90 % | 0.1 % |
 | Other solid blocks | 35 % | 27 % |
 | Water | 30 % | 34 % |
 | Air, glass panes, leaves and other see-through blocks | nothing | |
@@ -159,6 +174,12 @@ about 1/10,000 of fission-product gamma rays.)
 |---|---|---|
 | **Reinforced Concrete** | 8 gray concrete around 1 iron ingot → 8 | Blast resistance 1200 (like obsidian): explosions do not break it |
 | **Heavy Concrete** | 5 reinforced concrete + 4 raw iron → 5 | Blast resistance 1200, the best shielding |
+
+**All around you, not just in a line** (since 1.16.0). A nuke's ground zero and radiation zones come from everywhere, so what counts is how well a place is enclosed: rays go out from you in all directions until they reach the open sky, each weakened by what it passes. A closed vault lets next to nothing in, an open door or a hole as much as it takes up of your view.
+
+- At **ground zero** (RedButton) every block counts as in the table. Before, no wall helped there.
+- In a **zone** (`/radiation zone`) only heavy shielding, vault doors and their frames count, so ordinary buildings stay as dangerous as the zone is. A zone that lies entirely inside the walls is not weakened.
+- Sources that an admin made unshielded (`shielded false`) still ignore walls.
 
 Both need a diamond pickaxe. They are the material for bunkers, vaults and reactor buildings (the
 Fission mod's reactors cannot blow through enough of them). The tags `radiation:shielding_concrete`
@@ -468,6 +489,7 @@ on load; 1.8.0 empties `food.notContaminating` if it still holds the old default
 | `affectCreativeAndSpectator` | false | |
 | `shieldingPerBlock` | 0.35 | Fraction removed by each solid block between a point source and you |
 | `concreteShielding`, `heavyShielding`, `waterShielding` | 0.90, 0.97, 0.30 | The same for concrete, heavy shielding and water. Files from older versions with the old defaults (0.55, 0.75) are upgraded on load; values changed by hand stay. |
+| `vaultDoorShielding` | 0.999 | The same for a closed vault door and its frame (since 1.16.0). |
 | `barrelRads`, `barrelRadius` | 6, 6 | Nuclear Waste Barrel strength |
 | `protectiveItems` | hazmat pieces at 0.225 | Any item id → protection when worn. You can add other mods' armor here. |
 | `radXResistance` | 0.5 | |
@@ -579,7 +601,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.15.0.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.16.0.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

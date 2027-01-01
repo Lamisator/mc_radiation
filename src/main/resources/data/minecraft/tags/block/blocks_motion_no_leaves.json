@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "radiation:heavy_concrete",
+    "radiation:reinforced_concrete",
+    "radiation:vault_wall",
+    "radiation:vault_wall_stripe",
+    "radiation:vault_wall_pipes",
+    "radiation:vault_floor",
+    "radiation:vault_grate",
+    "radiation:vault_hazard_stripes",
+    "radiation:vault_door_frame",
+    "radiation:vault_door",
+    "radiation:vault_door_part",
+    "radiation:vault_console",
+    "radiation:vault_sliding_door",
+    "radiation:vault_builder",
+    "radiation:nuclear_waste_barrel",
+    "radiation:water_purifier"
+  ]
+}

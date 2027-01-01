@@ -357,7 +357,8 @@ public final class RadiationTracker {
 
 		for (RadiationSources.Zone zone : sources.zones) {
 			if (zone.dimension.equals(dimension) && zone.contains(pos.x, pos.y, pos.z)) {
-				float value = zone.radsAt(pos.x, pos.y, pos.z);
+				// a hull of heavy shielding keeps out the part of the zone that lies outside it
+				float value = zone.radsAt(pos.x, pos.y, pos.z) * Shelter.fromZone(level, pos, zone, config);
 				total += value;
 				if (breakdown != null) {
 					breakdown.add(Component.translatable("commands.radiation.check.zone", zone.name, String.format(Locale.ROOT, "%.2f", value)));
@@ -371,6 +372,10 @@ public final class RadiationTracker {
 			}
 			Vec3 center = new Vec3(source.x, source.y, source.z);
 			float value = pointExposure(level, center, null, pos, source.radsAt(level.getGameTime()), source.radius, source.falloff, source.shielded, config);
+			if (value > 0 && !source.shielded && source.name.startsWith("nuke_")) {
+				// ground zero of a nuclear blast lies all over the land: what counts is how well this place is enclosed
+				value *= Shelter.fromFallout(level, pos, config);
+			}
 			if (value > 0) {
 				total += value;
 				if (breakdown != null) {
@@ -471,6 +476,13 @@ public final class RadiationTracker {
 	}
 
 	private static float computeAbsorption(BlockState state, RadiationConfig config) {
+		if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)
+				&& state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN)) {
+			return 0;
+		}
+		if (isVaultDoor(state)) {
+			return config.vaultDoorShielding;
+		}
 		if (state.is(SHIELDING_HEAVY)) {
 			return config.heavyShielding;
 		}
@@ -483,6 +495,15 @@ public final class RadiationTracker {
 		return state.isSolidRender() ? config.shieldingPerBlock : 0;
 	}
 
+	static boolean isHeavy(BlockState state) {
+		return state.is(SHIELDING_HEAVY) || isVaultDoor(state);
+	}
+
+	private static boolean isVaultDoor(BlockState state) {
+		return state.is(dev.radiation.vault.VaultBlocks.VAULT_DOOR) || state.is(dev.radiation.vault.VaultBlocks.VAULT_DOOR_PART)
+				|| state.is(dev.radiation.vault.VaultBlocks.VAULT_DOOR_FRAME);
+	}
+
 	/** Absorption per block state id (NaN = not looked up yet); emptied when the config or the block tags change. */
 	private static volatile float[] absorptionCache = new float[0];
 
@@ -490,6 +511,7 @@ public final class RadiationTracker {
 		float[] fresh = new float[net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.size()];
 		java.util.Arrays.fill(fresh, Float.NaN);
 		absorptionCache = fresh;
+		Shelter.clear();
 	}
 
 	public static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> SHIELDING_HEAVY =

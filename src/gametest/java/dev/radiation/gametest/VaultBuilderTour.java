@@ -41,7 +41,9 @@ import java.util.TreeMap;
 /**
  * The vault builder, used the way an operator does: place it, right-click, choose in the menu, build, walk through, undo.
  * {@code -Pscene=} builder_air (every room, hanging in the air, -PwithGridworks), builder_ground (the standard vault on
- * the ground, something in the way, no permission), builder_nogrid (without Gridworks), builder_world (real terrain).
+ * the ground, something in the way, no permission), builder_nogrid (without Gridworks), builder_world (real terrain),
+ * builder_shield[_deep] (what gets in of radiation, and what explosives do to the hull; on the ground or 16 deep in real
+ * terrain), builder_blast[_deep] (a nuclear warhead beside it, {@code -Pnuke=type,x,z -PmapMods=redbutton.jar}).
  */
 public class VaultBuilderTour implements FabricClientGameTest {
 	private ClientGameTestContext context;
@@ -61,7 +63,12 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		}
 		this.context = context;
 		context.getInput().resizeWindow(1280, 720);
-		boolean flat = !scene.equals("builder_world");
+		if (scene.equals("builder_server")) {
+			this.dedicated();
+			System.out.println("[vault-builder] " + scene + " done, " + this.failures + " failed");
+			return;
+		}
+		boolean flat = !scene.equals("builder_world") && !scene.endsWith("_deep");
 		try (TestSingleplayerContext sp = context.worldBuilder().setUseConsistentSettings(true).adjustSettings(s -> {
 			s.getNormalPresetList().stream().filter(e -> e.preset() != null && e.preset().is(flat ? WorldPresets.FLAT : WorldPresets.NORMAL)).findFirst()
 					.ifPresent(s::setWorldType);
@@ -105,9 +112,70 @@ public class VaultBuilderTour implements FabricClientGameTest {
 				case "builder_air" -> this.air();
 				case "builder_ground" -> this.ground();
 				case "builder_nogrid" -> this.build("nogrid", 7);
+				case "builder_shield", "builder_shield_deep" -> this.shield();
+				case "builder_blast", "builder_blast_deep" -> this.blast(System.getProperty("radiation.nuke", "nuke_tactical,28,30"));
 				default -> this.build("world", 11);
 			}
 			System.out.println("[vault-builder] " + scene + " done, " + this.failures + " failed");
+		}
+	}
+
+	/** The same on a dedicated server, with an operator from its list: place, menu, build, undo. */
+	private void dedicated() {
+		try (var server = this.context.worldBuilder().setUseConsistentSettings(true).createServer(); var connection = server.connect()) {
+			connection.waitForChunksRender();
+			this.builder = new BlockPos(0, 100, 0);
+			server.runOnServer(s -> {
+				ServerLevel level = s.overworld();
+				for (BlockPos p : BlockPos.betweenClosed(-2, 99, -4, 2, 99, 1)) {
+					level.setBlock(p, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+				}
+				ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+				p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+				p.teleportTo(0.5, 100, -1.2);
+				p.getInventory().setItem(0, new ItemStack(VaultBlocks.VAULT_BUILDER));
+				p.getInventory().setSelectedSlot(0);
+			});
+			for (boolean op : new boolean[]{false, true}) {
+				if (op) {
+					server.runOnServer(s -> s.getPlayerList().op(s.getPlayerList().getPlayers().get(0).nameAndId()));
+				}
+				this.context.waitTicks(40);
+				this.context.getInput().lookAt(this.builder.below());
+				this.context.waitTicks(5);
+				this.context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+				this.context.waitTicks(20);
+				boolean there = server.computeOnServer(s -> s.overworld().getBlockState(this.builder).getBlock() instanceof VaultBuilderBlock);
+				this.check(there == op, "dedicated server, operator " + op + ": block placed " + there);
+			}
+			for (boolean undo : new boolean[]{false, true}) {
+				server.runOnServer(s -> s.getPlayerList().getPlayers().get(0).teleportTo(0.5, 100, -1.8));
+				this.context.waitTicks(20);
+				this.context.getInput().lookAt(this.builder);
+				this.context.waitTicks(5);
+				this.context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_RIGHT);
+				this.context.waitTicks(20);
+				this.check(this.context.computeOnClient(mc -> mc.gui.screen() instanceof VaultBuilderScreen), "the menu opens");
+				this.shot(undo ? "server_undo" : "server_menu");
+				VaultPlan plan = undo ? this.plan : this.plan();
+				this.plan = plan;
+				VaultConstruction.lastDropped = -1;
+				this.pressBuild();
+				if (undo) {
+					this.context.waitTicks(5);
+					this.pressBuild();
+				}
+				this.context.waitTicks(200);
+				this.depth = plan.depth();
+				int blocks = server.computeOnServer(s -> {
+					int n = 0;
+					for (BlockPos p : BlockPos.betweenClosed(this.at(1, -4, -15), this.at(plan.endZ() + 3, 14 + this.depth, 15))) {
+						n += BuiltInRegistries.BLOCK.getKey(s.overworld().getBlockState(p).getBlock()).getNamespace().equals("radiation") ? 1 : 0;
+					}
+					return n;
+				});
+				this.check(undo ? blocks == 0 : blocks > 10000, (undo ? "undone" : "built") + " on the dedicated server: " + blocks + " blocks of the vault");
+			}
 		}
 	}
 
@@ -179,7 +247,7 @@ public class VaultBuilderTour implements FabricClientGameTest {
 	}
 
 	private void build(VaultPlan plan, String name, int rooms) {
-		this.reach = plan.endZ() + 3;
+		this.reach = plan.endZ() + 4;
 		// let the land settle where nobody has been yet (bushes that cannot stand drop sticks)
 		for (int z : new int[]{this.reach / 3, this.reach * 3 / 4, 0}) {
 			this.sp.getServer().runCommand("gamemode " + (z == 0 ? "creative" : "spectator") + " @a");
@@ -194,6 +262,277 @@ public class VaultBuilderTour implements FabricClientGameTest {
 		this.check(this.items() == 0, "building drops nothing");
 		this.inspect(plan, name, rooms);
 		this.undo(before, name);
+	}
+
+	/** Builds the standard vault without the menu and returns the middle of each of its rooms (the first is the gear room). */
+	private Map<String, BlockPos> raise() {
+		this.placeBuilder();
+		VaultPlan plan = this.sp.getServer().computeOnServer(server -> VaultPlan.standard(System.getProperty("radiation.scene").endsWith("_deep") ? Integer.getInteger("radiation.depth", 16) : 0));
+		this.plan = plan;
+		this.sp.getServer().runOnServer(server -> {
+			ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+			p.teleportTo(0.5, this.builder.getY(), -1.8);
+			VaultConstruction.request(p, this.builder, plan, false, true);
+		});
+		this.waitUntilBuilt(plan);
+		Map<String, BlockPos> rooms = new java.util.LinkedHashMap<>();
+		int i = 0;
+		for (VaultPlan.Box b : plan.boxes()) {
+			if (b.z0() > plan.doorZ()) {
+				int y = b.x0() == -5 ? 6 : 0;
+				rooms.put(i++ + "_" + (b.room() == null ? i == 1 ? "gear room" : "corridor" : b.room().name().toLowerCase(java.util.Locale.ROOT)),
+						this.at((b.z0() + b.z1()) / 2, y, (b.x0() + b.x1()) / 2));
+			}
+		}
+		return rooms;
+	}
+
+	private VaultPlan plan;
+
+	private BlockPos door() {
+		return this.at(this.plan.doorZ(), 2, 0);
+	}
+
+	private void door(boolean open) {
+		this.sp.getServer().runOnServer(server -> ((VaultDoorBlockEntity) server.overworld().getBlockEntity(this.door())).setOpen(open));
+		this.context.waitTicks(200);
+	}
+
+	private Map<String, Float> doses(Map<String, BlockPos> rooms) {
+		this.context.waitTicks(45);
+		return this.sp.getServer().computeOnServer(server -> {
+			Map<String, Float> m = new java.util.LinkedHashMap<>();
+			rooms.forEach((n, p) -> m.put(n, dev.radiation.api.RadiationApi.exposureAt(server.overworld(), net.minecraft.world.phys.Vec3.atBottomCenterOf(p).add(0, 1, 0))));
+			return m;
+		});
+	}
+
+	private static String text(Map<String, Float> m) {
+		StringBuilder b = new StringBuilder();
+		m.forEach((k, v) -> b.append(k).append(String.format(java.util.Locale.ROOT, " %.5f, ", v)));
+		return b.toString();
+	}
+
+	private static float worst(Map<String, Float> m) {
+		return m.values().stream().max(Float::compare).orElse(0F);
+	}
+
+	private void shield() {
+		Map<String, BlockPos> rooms = this.raise();
+		int end = this.plan.endZ();
+		this.check(this.sp.getServer().computeOnServer(server -> rooms.values().stream().noneMatch(p ->
+				server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) <= p.getY() + 2)), "the roof counts as a roof (rain, lightning)");
+		BlockPos mid = this.builder.offset(0, 0, end / 2);
+		Map<String, BlockPos> out = Map.of("outside", this.sp.getServer().computeOnServer(server ->
+				new BlockPos(40, server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING, 40, end / 2), end / 2)));
+		var r = new Object() {
+			void source(String name, double rads, double radius, boolean shielded, double x, double y, double z) {
+				VaultBuilderTour.this.sp.getServer().runOnServer(server -> dev.radiation.api.RadiationApi.addSource(server.overworld(), name,
+						new net.minecraft.world.phys.Vec3(x, y, z), (float) rads, (float) radius, dev.radiation.api.RadiationApi.Falloff.CONSTANT, shielded));
+			}
+		};
+		// fallout of a Tsar's ground zero, 250 rad/s everywhere
+		r.source("nuke_tsar_0_0", 250, 400, false, mid.getX(), mid.getY(), mid.getZ());
+		Map<String, Float> closed = this.doses(rooms);
+		Map<String, Float> outside = this.doses(out);
+		this.check(worst(outside) > 200 && worst(closed) < 0.25, "ground zero, door closed: outside " + text(outside) + "inside " + text(closed));
+		this.door(true);
+		Map<String, Float> open = this.doses(rooms);
+		this.check(this.depth > 0 ? worst(open) < 0.25 : open.get("0_gear room") > 10 * closed.get("0_gear room"), "ground zero, door open: " + text(open));
+		this.door(false);
+		Map<String, Float> again = this.doses(rooms);
+		this.check(worst(again) < 0.25, "ground zero, door closed again: " + text(again));
+		// a hole in the roof of the last room
+		String last = rooms.keySet().stream().reduce((a, b) -> b).orElseThrow();
+		BlockPos hole = rooms.get(last);
+		Map<BlockPos, BlockState> cut = this.sp.getServer().computeOnServer(server -> {
+			Map<BlockPos, BlockState> m = new HashMap<>();
+			for (BlockPos p : BlockPos.betweenClosed(hole.offset(-1, 3, -1), hole.offset(1, 60, 1))) {
+				m.put(p.immutable(), server.overworld().getBlockState(p));
+				server.overworld().setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+			}
+			return m;
+		});
+		Map<String, Float> holed = this.doses(rooms);
+		this.check(holed.get(last) > 20 * again.get(last) + 0.01, "a hole in the roof of " + last + " lets it in: " + text(holed));
+		this.sp.getServer().runOnServer(server -> cut.forEach((p, s) -> server.overworld().setBlock(p, s, Block.UPDATE_CLIENTS)));
+		this.forget();
+		// a zone over everything
+		this.sp.getServer().runOnServer(server -> {
+			var zone = new dev.radiation.world.RadiationSources.Zone();
+			zone.name = "everything";
+			zone.dimension = "minecraft:overworld";
+			zone.minX = zone.minZ = -300;
+			zone.maxX = zone.maxZ = 300;
+			zone.minY = this.builder.getY() - 40;
+			zone.maxY = 300;
+			zone.rads = 100;
+			dev.radiation.world.RadiationTracker.sources().zones.add(zone);
+			dev.radiation.world.RadiationTracker.sources().markDirty();
+		});
+		closed = this.doses(rooms);
+		outside = this.doses(out);
+		this.check(worst(outside) > 99 && worst(closed) < 0.3, "zone of 100 rad/s: outside " + text(outside) + "inside " + text(closed));
+		this.forget();
+		// a cloud right over it, and a melted core beside it
+		r.source("radioactive_cloud", 100, 300, true, mid.getX() + 5, mid.getY() + 60, mid.getZ());
+		closed = this.doses(rooms);
+		this.check(worst(closed) < 0.1, "a cloud of 100 rad/s overhead: outside " + text(this.doses(out)) + "inside " + text(closed));
+		this.forget();
+		this.sp.getServer().runOnServer(server -> dev.radiation.api.RadiationApi.setEmitter(server.overworld(), new BlockPos(18, this.builder.getY(), end / 2), 10000, 96));
+		closed = this.doses(rooms);
+		this.check(worst(closed) < 0.1, "10,000 rad/s at one metre, right outside the wall: inside " + text(closed));
+		this.forget();
+
+		// explosives on the hull and on the door
+		Map<BlockPos, BlockState> before = this.hull();
+		for (int z = 4; z <= end; z += 9) {
+			for (int x : new int[]{-16, 0, 16}) {
+				int fz = z, fx = x;
+				this.sp.getServer().runOnServer(server -> {
+					ServerLevel l = server.overworld();
+					int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz);
+					l.explode(null, fx + 0.5, top + 0.5, fz + 0.5, 10, net.minecraft.world.level.Level.ExplosionInteraction.TNT);
+				});
+				this.context.waitTicks(2);
+			}
+		}
+		for (int i = 0; i < 5; i++) {
+			this.sp.getServer().runOnServer(server -> server.overworld().explode(null, this.door().getX() + 0.5, this.door().getY(), this.door().getZ() - 2, 10,
+					net.minecraft.world.level.Level.ExplosionInteraction.TNT));
+			this.context.waitTicks(2);
+		}
+		this.context.waitTicks(40);
+		this.compare(before, "explosions of power 10 all over the hull and at the door");
+		this.inspectShot("shield");
+	}
+
+	private void forget() {
+		this.sp.getServer().runOnServer(server -> {
+			var s = dev.radiation.world.RadiationTracker.sources();
+			s.zones.clear();
+			s.sources.clear();
+			for (var e : java.util.List.copyOf(s.emitters)) {
+				s.removeEmitter(e.key());
+			}
+			s.markDirty();
+		});
+	}
+
+	/** Everything from the door on: walls, fittings and furniture. */
+	private Map<BlockPos, BlockState> hull() {
+		return this.sp.getServer().computeOnServer(server -> {
+			Map<BlockPos, BlockState> m = new HashMap<>();
+			for (BlockPos p : BlockPos.betweenClosed(this.at(this.plan.doorZ(), -2, -12), this.at(this.plan.endZ() + 1, this.plan.height() - 1, 12))) {
+				BlockState s = server.overworld().getBlockState(p);
+				if (!s.isAir() && BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().matches("radiation|gridworks")) {
+					m.put(p.immutable(), s);
+				}
+			}
+			return m;
+		});
+	}
+
+	private void compare(Map<BlockPos, BlockState> before, String what) {
+		this.sp.getServer().runOnServer(server -> {
+			// what went, as a map per level: z along, x across
+			Map<Integer, int[]> levels = new TreeMap<>();
+			before.forEach((p, s) -> {
+				if (server.overworld().getBlockState(p).getBlock() != s.getBlock()) {
+					int[] n = levels.computeIfAbsent(p.getY() - this.builder.getY() + this.depth, k -> new int[]{0, 999, -999, 999, -999});
+					n[0]++;
+					n[1] = Math.min(n[1], p.getZ());
+					n[2] = Math.max(n[2], p.getZ());
+					n[3] = Math.min(n[3], p.getX());
+					n[4] = Math.max(n[4], p.getX());
+				}
+			});
+			levels.forEach((y, n) -> System.out.println("[vault-builder]   level " + y + ": " + n[0] + " lost, z " + n[1] + ".." + n[2] + ", x " + n[3] + ".." + n[4]));
+		});
+		int gone = this.sp.getServer().computeOnServer(server -> {
+			int n = 0;
+			for (var e : before.entrySet()) {
+				BlockState now = server.overworld().getBlockState(e.getKey());
+				if (now.getBlock() != e.getValue().getBlock() && n++ < 8) {
+					System.out.println("[vault-builder]   lost: " + e.getValue().getBlock() + " -> " + now.getBlock() + " at z " + (e.getKey().getZ() - this.builder.getZ())
+							+ ", y " + (e.getKey().getY() - this.builder.getY() + this.depth) + ", x " + (this.builder.getX() - e.getKey().getX()));
+				}
+			}
+			return n;
+		});
+		this.check(gone == 0, what + ": " + gone + " of " + before.size() + " blocks of the vault lost");
+	}
+
+	private void inspectShot(String name) {
+		this.view(name + "_outside", 45, this.builder.getY() + 30, -15, this.builder.offset(0, 0, this.plan.endZ() / 2));
+		this.inside(name + "_atrium", this.plan.doorZ() + 10, 0, 7, this.plan.doorZ() + 23, 4, -4);
+	}
+
+	private void blast(String spec) {
+		String[] a = spec.split(",");
+		int nx = Integer.parseInt(a[1]), nz = Integer.parseInt(a[2]);
+		Map<String, BlockPos> rooms = this.raise();
+		Map<BlockPos, BlockState> before = this.hull();
+		Map<String, net.minecraft.world.entity.LivingEntity> people = new java.util.LinkedHashMap<>();
+		BlockPos zero = this.sp.getServer().computeOnServer(server -> new BlockPos(nx, server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nx, nz), nz));
+		this.sp.getServer().runOnServer(server -> {
+			ServerLevel l = server.overworld();
+			rooms.forEach((n, p) -> people.put(n, this.villager(l, p)));
+			BlockPos o = new BlockPos(nx + 12, 0, nz);
+			people.put("outside", this.villager(l, o.atY(l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o.getX(), o.getZ()))));
+			ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+			player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			BlockPos g = rooms.values().iterator().next();
+			player.teleportTo(g.getX() + 0.5, g.getY(), g.getZ() + 0.5);
+		});
+		this.context.waitTicks(40);
+		this.sp.getServer().runOnServer(server -> {
+			try {
+				Class<?> type = Class.forName("net.antwire.redbutton.missile.MissileType");
+				Object warhead = null;
+				for (Object t : type.getEnumConstants()) {
+					if (type.getMethod("id").invoke(t).equals(a[0])) {
+						warhead = t;
+					}
+				}
+				Class.forName("net.antwire.redbutton.missile.Warheads").getMethod("detonate", ServerLevel.class, type, net.minecraft.world.phys.Vec3.class,
+						net.minecraft.world.phys.Vec3.class, net.minecraft.world.entity.Entity.class, net.minecraft.world.entity.Entity.class)
+						.invoke(null, server.overworld(), warhead, net.minecraft.world.phys.Vec3.atBottomCenterOf(zero), new net.minecraft.world.phys.Vec3(0, -1, 0), null, null);
+			} catch (ReflectiveOperationException e) {
+				throw new RuntimeException(e);
+			}
+		});
+		this.context.waitTicks(500);
+		StringBuilder b = new StringBuilder();
+		boolean[] ok = {true};
+		this.sp.getServer().runOnServer(server -> {
+			people.forEach((n, v) -> {
+				boolean fine = v.isAlive() && v.getHealth() >= v.getMaxHealth() && !v.isOnFire();
+				b.append(n).append(v.isAlive() ? String.format(java.util.Locale.ROOT, " %.0f/%.0f, ", v.getHealth(), v.getMaxHealth()) : " dead, ");
+				if (v.getLastDamageSource() != null && !n.equals("outside")) {
+					b.append("(").append(v.getLastDamageSource().getMsgId()).append(") ");
+				}
+				ok[0] &= n.equals("outside") ? !v.isAlive() || !a[0].startsWith("nuke") : fine;
+			});
+			ServerPlayer p = server.getPlayerList().getPlayers().get(0);
+			float rads = dev.radiation.api.RadiationApi.getRads(p);
+			b.append("player ").append(p.getHealth()).append(" hearts/2, ").append(rads).append(" rads");
+			ok[0] &= p.getHealth() >= 20 && rads < 5;
+		});
+		this.check(ok[0], spec + ", everyone inside unhurt, outside dead: " + b);
+		this.compare(before, spec);
+		Map<String, Float> after = this.doses(rooms);
+		this.check(worst(after) < 0.25, "radiation inside afterwards: " + text(after));
+		this.inspectShot("blast");
+	}
+
+	private net.minecraft.world.entity.LivingEntity villager(ServerLevel l, BlockPos p) {
+		var v = net.minecraft.world.entity.EntityTypes.VILLAGER.create(l, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+		v.setNoAi(true);
+		v.setPersistenceRequired();
+		v.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
+		l.addFreshEntity(v);
+		return v;
 	}
 
 	// ------------------------------------------------------------------ steps

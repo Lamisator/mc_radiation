@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.15.0.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.16.0.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -108,7 +108,7 @@ Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden eine
 - **Nach Wahl:** Atrium, Generatorraum, Aufseherbüro, Cafeteria, Krankenstation, Wasserwerk, Hydroponik, Lager, Sicherheit mit Zelle, Klassenzimmer, Werkstatt, Freizeitraum und bis zu vier Quartiere. Mit Atrium liegt das Aufseherbüro über dem Gang, mit einem Fenster zur Halle und einer Treppe zu seiner Galerie. Jeder Raum hat ein Schild und eine Schiebetür.
 - **Tiefe:** Bei 0 beginnt der Bunker direkt vor dir, das passt in ein Bergwerk oder an einen Hang. Tiefer führt eine Treppe hinunter, bis zu 40 Blöcke. Das Menü schlägt 16 vor, wo das Gelände vor dir zu niedrig ist, um ihn zu bedecken. Mit Umschalt änderst du Nummer und Tiefe in Zehnerschritten.
 - **Möbel und Vorräte** kannst du weglassen.
-- **Abschirmung:** innen Bunkerplatten, außen eine geschlossene Hülle aus Schwerbeton. Sie hält Strahlung, Wasser und Lava ab.
+- **Abschirmung:** innen Bunkerplatten, außen eine geschlossene Hülle aus zwei Lagen Schwerbeton (vor 1.16.0 eine). Sie hält Strahlung, Druckwellen, Wasser und Lava ab, siehe unten.
 
 **Verkabelung.** Mit [Gridworks](https://github.com/Lamisator/mc_gridworks) 1.14 ist der Bunker fertig verkabelt. Unter dem Boden läuft ein 100-A-Kabel durch den ganzen Bunker; im Gang siehst du es durch das Gitter. Jeder Raum hat neben der Tür seine eigene 10-A-Sicherung, die auch als Lichtschalter dient, und von dort Wandkabel zu den Lampen. Im **Generatorraum** laufen zwei Lavageneratoren (4 kW) über abgedichteten Lavabecken ohne Brennstoff, und zwei halb geladene Netz-Batteriespeicher überbrücken Ausfälle. Für Notfälle steht ein Generator hinter einer offenen Sicherung bereit. Alles läuft über einen Stromzähler und eine 63-A-Hauptsicherung, und ein Leitwarten-Display zeigt den Zustand. Ohne diesen Raum bleiben die Lampen dunkel, bis du 230 V an das Kabel unter dem Boden anschließt. Ohne Gridworks bekommt der Bunker Lampen, die keinen Strom brauchen.
 
@@ -117,6 +117,20 @@ Seit 1.15.0, **nur für Operatoren**. Dieser Block baut in wenigen Sekunden eine
 ![Das Atrium, von der Galerie gesehen](docs/img/vault_builder_atrium.jpg)
 
 ![Der Gang mit dem Hauptkabel unter dem Gitter](docs/img/vault_builder_corridor.jpg)
+
+**Was ein unversehrter Bunker aushält** (seit 1.16.0). Gemessen im Standardbunker bei geschlossenem Tor:
+
+| Draußen | Drinnen, im schlechtesten Raum |
+|---|---|
+| Nullpunkt einer Zar-Bombe, ringsum 250 rad/s | 0,001 rad/s |
+| Eine Strahlungszone mit 100 rad/s | 0,01 rad/s |
+| Eine radioaktive Wolke mit 100 rad/s direkt darüber | 0,01 rad/s |
+| Explosionen der Stärke 10 (TNT hat 4) überall auf der Hülle und am Tor | kein Schaden |
+| Atomsprengköpfe daneben, bis zur Zar-Bombe rund 30 Blöcke vor der Außenwand (RedButton 1.13 oder neuer) | kein Schaden, niemand verletzt |
+
+Bei offenem Tor bekommt der Torraum dahinter an diesem Nullpunkt 0,5 rad/s, wenn der Bunker ebenerdig liegt. Ein Atomsprengkopf, der **direkt darüber** einschlägt, reißt den Bunker auf, wenn sein Krater so tief reicht: Damit ein Bunker mit Atrium ganz bleibt, braucht er bei einer taktischen Atomrakete Tiefe 20, bei Kernspaltung 27 und bei einer thermonuklearen 35. Gegen eine Zar-Bombe direkt darüber hilft nichts. Räume hinter dem Loch bleiben abgeschirmt, soweit ihre eigenen Wände reichen.
+
+Mit 1.15 gebaute Bunker haben die dünnere Hülle; mit **Rückgängig** und **Bauen** bekommen sie die neue.
 
 **Rückgängig.** Benutz den Block noch einmal und drück **Rückgängig**: Der Bunker verschwindet, und alles ist wieder wie vorher, auch Truhen samt Inhalt. Was seither in den Bunker gekommen ist, geht verloren. Die Aufzeichnung liegt im Weltordner (`radiation/vaults`), es klappt also auch nach einem Neustart. Jeder Block baut einen Bunker; für den nächsten setzt du einen weiteren. Sind Truhen oder Maschinen im Weg, sagt es das Menü und fragt nach, bevor es sie überbaut.
 
@@ -145,8 +159,9 @@ der Strahlung:
 
 | Material | Schluckt pro Block | Übrig nach 3 Blöcken |
 |---|---|---|
-| **Schwerbeton**, Eisen-/Gold-/Netheritblöcke, Obsidian, Bunkertore | 97 % | 0,003 % |
-| **Stahlbeton**, jeder farbige Beton, Bunkerwände | 90 % | 0,1 % |
+| **Bunkertor** (geschlossen) und **Bunkertor-Rahmen** (seit 1.16.0) | 99,9 % | |
+| **Schwerbeton**, Eisen-/Gold-/Netheritblöcke, Obsidian | 97 % | 0,003 % |
+| **Stahlbeton**, jeder farbige Beton, Bunkerplatten, geschlossene Bunker-Schiebetüren | 90 % | 0,1 % |
 | Andere feste Blöcke | 35 % | 27 % |
 | Wasser | 30 % | 34 % |
 | Luft, Glasscheiben, Laub und andere durchsichtige Blöcke | nichts | |
@@ -161,6 +176,12 @@ zweien, 0,027 hinter dreien, 0,0027 hinter vieren. (Echter Beton ist noch besser
 |---|---|---|
 | **Stahlbeton** | 8 grauer Beton um 1 Eisenbarren → 8 | Explosionswiderstand 1200 (wie Obsidian): Explosionen zerstören ihn nicht |
 | **Schwerbeton** | 5 Stahlbeton + 4 Roheisen → 5 | Explosionswiderstand 1200, die beste Abschirmung |
+
+**Ringsum, nicht nur in einer Linie** (seit 1.16.0). Der Nullpunkt einer Atombombe und Strahlungszonen strahlen von überall her, also zählt, wie gut ein Ort umschlossen ist: Von dir gehen Strahlen in alle Richtungen aus, bis sie unter freien Himmel kommen, jeder geschwächt durch das, was er durchquert. Ein geschlossener Bunker lässt fast nichts herein, ein offenes Tor oder ein Loch so viel, wie es von deinem Blickfeld einnimmt.
+
+- Am **Nullpunkt** (RedButton) zählt jeder Block wie in der Tabelle. Vorher half dort keine Wand.
+- In einer **Zone** (`/radiation zone`) zählen nur schwere Abschirmung, Bunkertore und ihre Rahmen, gewöhnliche Gebäude bleiben also so gefährlich wie die Zone. Eine Zone, die ganz innerhalb der Wände liegt, wird nicht geschwächt.
+- Quellen, die ein Admin ohne Abschirmung angelegt hat (`shielded false`), ignorieren Wände weiterhin.
 
 Beide brauchen eine Diamantspitzhacke. Sie sind das Material für Bunker, Tresore und Reaktorgebäude (die
 Reaktoren der Fission-Mod können nicht durch genug davon hindurchsprengen). Mit den Tags `radiation:shielding_concrete`
@@ -485,6 +506,7 @@ beim Laden aktualisiert; 1.8.0 leert `food.notContaminating`, wenn es noch die a
 | `affectCreativeAndSpectator` | false | |
 | `shieldingPerBlock` | 0.35 | Anteil, den jeder feste Block zwischen einer Punktquelle und dir wegnimmt |
 | `concreteShielding`, `heavyShielding`, `waterShielding` | 0.90, 0.97, 0.30 | Dasselbe für Beton, schwere Abschirmung und Wasser. Dateien älterer Versionen mit den alten Standardwerten (0.55, 0.75) werden beim Laden aktualisiert; von Hand geänderte Werte bleiben. |
+| `vaultDoorShielding` | 0.999 | Dasselbe für ein geschlossenes Bunkertor und seinen Rahmen (seit 1.16.0). |
 | `barrelRads`, `barrelRadius` | 6, 6 | Stärke des Atommüllfasses |
 | `protectiveItems` | Schutzanzugteile mit 0.225 | Beliebige Item-ID → Schutz, wenn getragen. Hier kannst du Rüstungen anderer Mods eintragen. |
 | `radXResistance` | 0.5 | |
@@ -598,7 +620,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.15.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.16.0.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).

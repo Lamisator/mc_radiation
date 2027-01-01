@@ -46,6 +46,11 @@ public final class VaultBlocks {
 		return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5.0F, 9.0F).sound(SoundType.METAL).requiresCorrectToolForDrops();
 	}
 
+	/** The panels vaults are lined with: as blast-proof as the concrete behind them. */
+	private static BlockBehaviour.Properties panel() {
+		return steel().explosionResistance(1200.0F);
+	}
+
 	// --- door ---
 	public static final Block VAULT_DOOR = block("vault_door", VaultDoorBlock::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.COLOR_YELLOW).strength(50.0F, 3600000.0F).sound(SoundType.NETHERITE_BLOCK).noOcclusion()
@@ -58,12 +63,12 @@ public final class VaultBlocks {
 			.pushReaction(PushReaction.POPPED).dynamicShape());
 
 	// --- building blocks ---
-	public static final Block VAULT_WALL = block("vault_wall", Block::new, steel());
-	public static final Block VAULT_WALL_STRIPE = block("vault_wall_stripe", Block::new, steel());
-	public static final Block VAULT_WALL_PIPES = block("vault_wall_pipes", Block::new, steel());
-	public static final Block VAULT_FLOOR = block("vault_floor", Block::new, steel());
-	public static final Block VAULT_GRATE = block("vault_grate", Block::new, steel().noOcclusion());
-	public static final Block VAULT_HAZARD = block("vault_hazard_stripes", Block::new, steel().mapColor(MapColor.COLOR_YELLOW));
+	public static final Block VAULT_WALL = block("vault_wall", Block::new, panel());
+	public static final Block VAULT_WALL_STRIPE = block("vault_wall_stripe", Block::new, panel());
+	public static final Block VAULT_WALL_PIPES = block("vault_wall_pipes", Block::new, panel());
+	public static final Block VAULT_FLOOR = block("vault_floor", Block::new, panel());
+	public static final Block VAULT_GRATE = block("vault_grate", Block::new, panel().noOcclusion());
+	public static final Block VAULT_HAZARD = block("vault_hazard_stripes", Block::new, panel().mapColor(MapColor.COLOR_YELLOW));
 	public static final Block VAULT_DOOR_FRAME = block("vault_door_frame", Block::new, BlockBehaviour.Properties.of()
 			.mapColor(MapColor.METAL).strength(25.0F, 1200.0F).sound(SoundType.NETHERITE_BLOCK).requiresCorrectToolForDrops());
 

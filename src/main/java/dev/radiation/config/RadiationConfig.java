@@ -57,6 +57,8 @@ public class RadiationConfig {
 	public float concreteShielding = 0.90f;
 	/** Fraction absorbed per block of heavy shielding (tag radiation:shielding_heavy: heavy concrete, iron blocks...). */
 	public float heavyShielding = 0.97f;
+	/** Fraction absorbed by a closed vault door and its frame (a thick steel sandwich); an open door absorbs nothing. */
+	public float vaultDoorShielding = 0.999f;
 	/** Fraction absorbed per block of water. */
 	public float waterShielding = 0.30f;
 	/** Rads per second at the centre of a Nuclear Waste Barrel. */
@@ -502,6 +504,7 @@ public class RadiationConfig {
 		concreteShielding = Math.clamp(concreteShielding, 0f, 1f);
 		heavyShielding = Math.clamp(heavyShielding, 0f, 1f);
 		waterShielding = Math.clamp(waterShielding, 0f, 1f);
+		vaultDoorShielding = Math.clamp(vaultDoorShielding, 0f, 1f);
 		maxProtection = Math.clamp(maxProtection, 0f, 1f);
 		radAwayDurationSeconds = Math.max(1, radAwayDurationSeconds);
 		radXDurationSeconds = Math.max(1, radXDurationSeconds);
