@@ -534,10 +534,11 @@ public final class Contamination {
 	// ------------------------------------------------------------------ upkeep (part of the land sweep)
 
 	/** Forgets patches that have faded away; lets contaminated water mix with the water next to it. */
-	static void upkeep(MinecraftServer server, long now, boolean mix) {
+	static void upkeep(MinecraftServer server, boolean mix) {
 		for (Map<String, Long2ObjectOpenHashMap<List<Patch>>> map : List.of(GROUND, WATER)) {
-			for (Long2ObjectOpenHashMap<List<Patch>> cols : map.values()) {
-				for (Iterator<List<Patch>> it = cols.values().iterator(); it.hasNext(); ) {
+			for (var e : map.entrySet()) {
+				long now = RadiationTracker.timeIn(server, e.getKey());
+				for (Iterator<List<Patch>> it = e.getValue().values().iterator(); it.hasNext(); ) {
 					List<Patch> list = it.next();
 					if (list.removeIf(p -> p.radsAt(now) < GONE)) {
 						version++;
@@ -550,7 +551,7 @@ public final class Contamination {
 		if (mix) {
 			float share = RadiationConfig.get().contamination.waterMixing;
 			if (share > 0) {
-				for (ServerLevel level : server.getAllLevels()) mixWater(level, now, share);
+				for (ServerLevel level : server.getAllLevels()) mixWater(level, level.getGameTime(), share);
 			}
 		}
 	}
@@ -586,9 +587,10 @@ public final class Contamination {
 	}
 
 	/** Chunks with contamination of at least {@code low} rad/s, for the land sweep. */
-	static void markHot(long now, float low, java.util.function.BiConsumer<String, long[]> mark) {
+	static void markHot(MinecraftServer server, float low, java.util.function.BiConsumer<String, long[]> mark) {
 		for (Map<String, Long2ObjectOpenHashMap<List<Patch>>> map : List.of(GROUND, WATER)) {
 			for (var e : map.entrySet()) {
+				long now = RadiationTracker.timeIn(server, e.getKey());
 				for (List<Patch> list : e.getValue().values()) {
 					for (Patch p : list) {
 						if (p.radsAt(now) >= low) {

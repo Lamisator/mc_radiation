@@ -124,7 +124,7 @@ public final class RadiationEcology {
 		RadiationSources sources = RadiationTracker.sources();
 		long sinceSweep = sweepAt == Long.MIN_VALUE || now < sweepAt ? Long.MAX_VALUE : now - sweepAt;
 		sweepAt = now;
-		Contamination.upkeep(server, now, ++mixRuns % 20 == 0);
+		Contamination.upkeep(server, ++mixRuns % 20 == 0);
 		if (sources.version() != indexedVersion || Contamination.version() != indexedContamination || due(indexedAt, now, REINDEX_TICKS)) {
 			index(server, sources, config, now);
 		}
@@ -367,7 +367,7 @@ public final class RadiationEcology {
 			}
 		}
 		for (RadiationSources.PointSource s : sources.sources) {
-			float rads = s.radsAt(now);
+			float rads = s.radsAt(RadiationTracker.timeIn(server, s.dimension));
 			if (rads < low) {
 				continue;
 			}
@@ -404,7 +404,7 @@ public final class RadiationEcology {
 				markRound(b.dimension, b.x + 0.5, b.z + 0.5, Math.min(config.barrelRadius, MAX_REACH));
 			}
 		}
-		Contamination.markHot(now, low, (dimension, box) -> mark(dimension, (int) box[0], (int) box[1], (int) box[2], (int) box[3]));
+		Contamination.markHot(server, low, (dimension, box) -> mark(dimension, (int) box[0], (int) box[1], (int) box[2], (int) box[3]));
 		indexedVersion = sources.version();
 		indexedContamination = Contamination.version();
 		indexedAt = now;

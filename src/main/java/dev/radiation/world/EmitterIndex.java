@@ -140,7 +140,7 @@ final class EmitterIndex {
 	/** Dose rate at {@code pos} from every radiating block of the level, shielding included. */
 	static double exposure(ServerLevel level, Vec3 pos, RadiationSources sources, String dimension, RadiationConfig config) {
 		double total = 0;
-		for (Group c : groups(sources, dimension, level.getGameTime())) {
+		for (Group c : groups(sources, dimension, level.getServer().getTickCount())) {
 			double d2 = c.distanceSqr(pos);
 			if (d2 >= (double) c.reach * c.reach) {
 				continue;

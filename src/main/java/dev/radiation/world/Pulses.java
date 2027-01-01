@@ -48,11 +48,11 @@ final class Pulses {
 		for (Iterator<Map.Entry<String, Pulse>> it = PULSES.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<String, Pulse> e = it.next();
 			Pulse p = e.getValue();
+			if (!p.dimension.equals(dimension)) continue;      // (and its time may be another one)
 			if (p.until < now) {
 				it.remove();
 				continue;
 			}
-			if (!p.dimension.equals(dimension)) continue;
 			double dx = p.x - pos.x, dy = p.y - pos.y, dz = p.z - pos.z;
 			double d2 = dx * dx + dy * dy + dz * dz;
 			double r2 = (double) p.radius * p.radius;

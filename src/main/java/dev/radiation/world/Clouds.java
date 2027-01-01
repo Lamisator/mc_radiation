@@ -112,10 +112,10 @@ public final class Clouds {
 		state.clouds.removeIf(c -> c == null || c.dimension == null);
 		for (Cloud c : state.clouds) c.id = ++nextId;
 		if (Double.isNaN(state.windTowards)) Wind.release(); else Wind.fix(state.windTowards, state.windSpeed);
-		long now = server.overworld().getGameTime();
 		int converted = 0;
 		for (Iterator<RadiationSources.PointSource> it = RadiationTracker.sources().sources.iterator(); it.hasNext(); ) {
 			RadiationSources.PointSource s = it.next();
+			long now = RadiationTracker.timeIn(server, s.dimension);
 			if (nuclear(s, now)) {
 				RadiationTracker.sources().markDirty();
 			}
@@ -210,8 +210,7 @@ public final class Clouds {
 		if (server.getTickCount() % UPDATE_TICKS != 0 || state.clouds.isEmpty() && COLUMNS.isEmpty() && SEEING.isEmpty()) {
 			return;
 		}
-		long now = server.overworld().getGameTime();
-		COLUMNS.values().removeIf(c -> c.until < now);
+		COLUMNS.values().removeIf(c -> c.until < RadiationTracker.timeIn(server, c.dimension));
 		boolean changed = false;
 		for (Iterator<Cloud> it = state.clouds.iterator(); it.hasNext(); ) {
 			Cloud c = it.next();

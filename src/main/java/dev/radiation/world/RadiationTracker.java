@@ -317,6 +317,17 @@ public final class RadiationTracker {
 		return player.position().add(0, player.getBbHeight() * 0.5, 0);
 	}
 
+	/**
+	 * Game time in a dimension. Worlds added by other mods may keep their own, months behind or ahead of the overworld's, and
+	 * whatever decays there is stamped with it, so it must be compared with the same one. 0 while the dimension is not loaded:
+	 * nothing ages (or is forgotten) there in the meantime.
+	 */
+	public static long timeIn(MinecraftServer server, String dimension) {
+		Identifier id = Identifier.tryParse(dimension);
+		ServerLevel level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+		return level == null ? 0 : level.getGameTime();
+	}
+
 	public static String dimensionId(Level level) {
 		return level.dimension().identifier().toString();
 	}
@@ -663,9 +674,10 @@ public final class RadiationTracker {
 
 	/** Forgets decaying sources once they are down to practically nothing (0.0005 rad/s). */
 	private static void removeDecayed(MinecraftServer server) {
-		long now = server.overworld().getGameTime();
-		boolean removed = sources.sources.removeIf(s -> s.halfLifeTicks > 0 && s.radsAt(now) < 0.0005f
-				|| s.lifetimeTicks > 0 && now - s.startTime >= s.lifetimeTicks);
+		boolean removed = sources.sources.removeIf(s -> {
+			long now = timeIn(server, s.dimension);
+			return s.halfLifeTicks > 0 && s.radsAt(now) < 0.0005f || s.lifetimeTicks > 0 && now - s.startTime >= s.lifetimeTicks;
+		});
 		if (removed) {
 			sources.markDirty();
 		}
