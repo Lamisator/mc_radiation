@@ -14,7 +14,7 @@ Online handbook: https://mchamradio.antwire.net/handbook/radiation/
    as the mod loader (any recent loader version, at least 0.19.5).
 2. Open the instance's **Edit → Mods** page and click **Download mods**. Search for **Fabric API** and
    install it. Radiation needs it.
-3. Click **Add file** and pick `radiation-1.21.1.jar`, or drop the jar onto the mod list.
+3. Click **Add file** and pick `radiation-1.21.2.jar`, or drop the jar onto the mod list.
 4. Start the instance.
 
 For a multiplayer server, put the same jar plus Fabric API into the server's `mods` folder. Every
@@ -262,7 +262,7 @@ rate at the spot, so concrete, water and earth protect a field exactly as they p
 | 0.3 rad/s | Leaves die and fall: trees stand bare |
 | 1 rad/s | Crops, flowers, grass, ferns and saplings die; dead bushes are left where they can stand |
 | 2 rad/s | Grass, podzol, moss and farmland die back to bare dirt |
-| 25 rad/s | Dirt of every kind turns to sand: nothing lives in the soil any more |
+| 25 rad/s | Dirt of every kind turns to sand: nothing lives in the soil any more. Since 1.21.2 ground activated by neutrons does not count here, so what stands on it does not slide |
 | 0.01 rad/s | Animals and villagers take up rads exactly like players (since 1.6.0): the same sickness stages and effects (hunger from 250, weakness from 500, slowness from 750), the same share of their health lost, dead at 1000. Undead do not care. |
 
 Is that realistic? Roughly, but plants are slower to show it than here: 0.01 rad/s is 8.6 Gy a day, which
@@ -593,7 +593,7 @@ on load; 1.8.0 empties `food.notContaminating` if it still holds the old default
 | `ecology.leafDeathRads` | 0.3 | Leaves die |
 | `ecology.plantDeathRads` | 1.0 | Crops, flowers, grass, ferns and saplings die |
 | `ecology.grassToDirtRads` | 2.0 | Grass, podzol, moss and farmland turn to dirt |
-| `ecology.soilToSandRads` | 25.0 | Dirt turns to sand |
+| `ecology.soilToSandRads` | 25.0 | Dirt turns to sand (neutron activation does not count) |
 | `ecology.regrows` | true | What has withered comes back once the place is completely free of radiation |
 | `ecology.animalsTakeRads` | true | Animals and villagers take up rads exactly like players (from 0.01 rad/s): the same sickness stages and effects, the same share of their health lost, death at `maxRads` |
 | `food.enabled` | true | Food carries contamination and eating it gives rads |
@@ -713,7 +713,7 @@ Requires JDK 25.
 ./gradlew build
 ```
 
-The mod jar ends up in `build/libs/radiation-1.21.1.jar`. `./gradlew runClient` starts a development
+The mod jar ends up in `build/libs/radiation-1.21.2.jar`. `./gradlew runClient` starts a development
 client with the mod loaded. `./gradlew runClientGameTest` runs the vault screenshot tour,
 `./gradlew runClientGameTest -Pscene=ecology` the land, crop and shielding test.
 `./gradlew runClientGameTest -Pscene=food` the contaminated food test (harvest, bread, meat, furnace, storage, eating, tooltips).

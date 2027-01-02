@@ -50,6 +50,7 @@ public final class RadiationEcology {
 	private static final Map<String, LongOpenHashSet> HOT = new HashMap<>();
 	private static final Map<String, Long2FloatOpenHashMap> RATES = new HashMap<>();
 	private static final Map<String, Long2FloatOpenHashMap> FOOD_RATES = new HashMap<>();
+	private static final Map<String, Long2FloatOpenHashMap> SOIL_RATES = new HashMap<>();
 	/** The rest of the current sweep, one piece per chunk (see {@link #tick}). */
 	private static final java.util.ArrayDeque<Runnable> WORK = new java.util.ArrayDeque<>();
 	private static long sweepAt = Long.MIN_VALUE;
@@ -69,6 +70,7 @@ public final class RadiationEcology {
 		HOT.clear();
 		RATES.clear();
 		FOOD_RATES.clear();
+		SOIL_RATES.clear();
 		WORK.clear();
 		indexedVersion = Long.MIN_VALUE;
 		indexedAt = Long.MIN_VALUE;
@@ -134,6 +136,7 @@ public final class RadiationEcology {
 		if (now - ratesSince >= CELL_TTL_TICKS || now < ratesSince) {
 			RATES.clear();
 			FOOD_RATES.clear();
+			SOIL_RATES.clear();
 			ratesSince = now;
 		}
 		RadiationConfig.Ecology eco = config.ecology;
@@ -207,26 +210,26 @@ public final class RadiationEcology {
 			return;
 		}
 		// the top block (leaves, a plant, grass...) and what it stands on
-		if (!change(level, pos, level.getBlockState(pos), rate, eco)) {
+		if (!change(level, pos, level.getBlockState(pos), pos.above(), rate, eco)) {
 			BlockPos below = pos.below();
-			change(level, below, level.getBlockState(below), rate, eco);
+			change(level, below, level.getBlockState(below), pos.above(), rate, eco);
 		}
 	}
 
-	/** Withers a block if the dose rate is high enough for it, and has what was there remembered. */
-	private static boolean change(ServerLevel level, BlockPos pos, BlockState s, float rate, RadiationConfig.Ecology eco) {
+	/** Withers a block if the dose rate (measured at {@code at}) is high enough for it, and has what was there remembered. */
+	private static boolean change(ServerLevel level, BlockPos pos, BlockState s, BlockPos at, float rate, RadiationConfig.Ecology eco) {
 		if (s.isAir()) {
 			return false;
 		}
 		Map<BlockPos, BlockState> seen = Regrowth.look(level, pos);
-		if (!wither(level, pos, s, rate, eco)) {
+		if (!wither(level, pos, s, at, rate, eco)) {
 			return false;
 		}
 		Regrowth.note(level, seen);
 		return true;
 	}
 
-	private static boolean wither(ServerLevel level, BlockPos pos, BlockState s, float rate, RadiationConfig.Ecology eco) {
+	private static boolean wither(ServerLevel level, BlockPos pos, BlockState s, BlockPos at, float rate, RadiationConfig.Ecology eco) {
 		if (s.is(BlockTags.LEAVES)) {
 			if (rate >= eco.leafDeathRads) {
 				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -243,7 +246,7 @@ public final class RadiationEcology {
 			return false;
 		}
 		if (s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL) || s.is(Blocks.FARMLAND) || s.is(Blocks.MOSS_BLOCK)) {
-			if (rate >= eco.soilToSandRads) {
+			if (crumbles(level, at, rate, eco)) {
 				level.setBlock(pos, Blocks.SAND.defaultBlockState(), Block.UPDATE_ALL);
 				return true;
 			}
@@ -253,11 +256,37 @@ public final class RadiationEcology {
 			}
 			return false;
 		}
-		if ((s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.ROOTED_DIRT) || s.is(Blocks.DIRT_PATH)) && rate >= eco.soilToSandRads) {
+		if ((s.is(Blocks.DIRT) || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.ROOTED_DIRT) || s.is(Blocks.DIRT_PATH)) && crumbles(level, at, rate, eco)) {
 			level.setBlock(pos, Blocks.SAND.defaultBlockState(), Block.UPDATE_ALL);
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Whether soil under the dose rate {@code rate}, measured at {@code at}, turns to sand. What neutrons have activated does not count: it is gone after a day, and a
+	 * neutron weapon leaves buildings standing, which would slide if the earth under them became sand.
+	 */
+	private static boolean crumbles(ServerLevel level, BlockPos at, float rate, RadiationConfig.Ecology eco) {
+		if (rate < eco.soilToSandRads) {
+			return false;
+		}
+		Long2FloatOpenHashMap cache = SOIL_RATES.computeIfAbsent(RadiationTracker.dimensionId(level), k -> {
+			Long2FloatOpenHashMap m = new Long2FloatOpenHashMap();
+			m.defaultReturnValue(Float.NaN);
+			return m;
+		});
+		long cell = BlockPos.asLong(at.getX() >> 2, at.getY(), at.getZ() >> 2);
+		float activation = cache.get(cell);
+		if (Float.isNaN(activation)) {
+			Vec3 center = new Vec3((at.getX() & ~3) + 2.0, at.getY() + 0.5, (at.getZ() & ~3) + 2.0);
+			activation = (float) Contamination.activationDose(level, center, RadiationConfig.get());
+			if (cache.size() > 200_000) {
+				cache.clear();
+			}
+			cache.put(cell, activation);
+		}
+		return rate - activation >= eco.soilToSandRads;
 	}
 
 	private static boolean plant(BlockState s) {

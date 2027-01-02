@@ -62,10 +62,16 @@ public class RegrowthTour implements FabricClientGameTest {
 			context.takeScreenshot("regrowth_before");
 			sp.getServer().runOnServer(server -> {
 				ServerLevel level = server.overworld();
-				Contamination.activate(level, 8, 8, 16, 60);
+				Contamination.activate(level, 8, 8, 80, 60);
+			});
+			context.waitTicks(400);
+			String neutrons = sp.getServer().computeOnServer(server -> this.compare(before, this.blocks(server.overworld()), null));
+			check("strongly activated ground withers, but does not turn to sand", neutrons.contains("Grass Block -> Dirt") && !neutrons.contains("-> Sand"), neutrons);
+			sp.getServer().runOnServer(server -> {
+				ServerLevel level = server.overworld();
 				RadiationApi.addSource(level, "test_sand", new Vec3(8, this.g + 2, 8), 40, 40, RadiationApi.Falloff.LINEAR, false);
 			});
-			context.waitTicks(500);
+			context.waitTicks(1000);      // (dose rates are remembered for half a minute)
 			context.takeScreenshot("regrowth_withered");
 			BlockPos built = new BlockPos(4, this.g + 1, 3);
 			String lost = sp.getServer().computeOnServer(server -> {
@@ -138,7 +144,7 @@ public class RegrowthTour implements FabricClientGameTest {
 				for (BlockPos p : BlockPos.betweenClosed(-112, this.g + 5, -112, 111, this.g + 6, 111)) {
 					if ((p.getX() >> 2) + (p.getZ() >> 2) % 2 != 0) level.setBlock(p, leaves, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
 				}
-				Contamination.activate(level, 0, 0, 16, 160);
+				Contamination.activate(level, 0, 0, 80, 160);
 			});
 			context.waitTicks(60);
 			String[] phase = {"withering", "withered", "coming back"};

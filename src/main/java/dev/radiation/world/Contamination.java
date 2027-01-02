@@ -651,14 +651,38 @@ public final class Contamination {
 		return groundDose(level, pos, config, null);
 	}
 
+	/** The part of {@link #groundDose} that comes from ground and shallow water activated by neutrons. */
+	static double activationDose(ServerLevel level, Vec3 pos, RadiationConfig config) {
+		double[] parts = new double[6];
+		double weights = groundParts(level, pos, config, parts)[1];
+		return weights > 0 ? parts[1] / weights + parts[5] / weights : 0;
+	}
+
 	/** @param breakdown if not null, receives what it comes from: fallout, activation, ground zero, lasting, shallow water */
 	static double groundDose(ServerLevel level, Vec3 pos, RadiationConfig config, Breakdown breakdown) {
-		double[] parts = breakdown == null ? null : new double[5];
+		double[] parts = breakdown == null ? null : new double[6];
+		double[] r = groundParts(level, pos, config, parts);
+		double sum = r[0], weights = r[1];
+		if (parts != null && weights > 0) {
+			breakdown.add(Breakdown.Kind.GROUND_FALLOUT, "", null, parts[0] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_ACTIVATED, "", null, parts[1] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_ZERO, "", null, parts[2] / weights);
+			breakdown.add(Breakdown.Kind.GROUND_LASTING, "", null, parts[3] / weights);
+			breakdown.add(Breakdown.Kind.SHALLOW_WATER, "", null, parts[4] / weights);
+		}
+		return weights > 0 ? sum / weights : 0;
+	}
+
+	/**
+	 * The sum over the patches around {@code pos} and the sum of their weights. {@code parts}, if not null, receives the sums by
+	 * origin: fallout, activation, ground zero, lasting, shallow water, and how much of the shallow water's is activation.
+	 */
+	private static double[] groundParts(ServerLevel level, Vec3 pos, RadiationConfig config, double[] parts) {
 		Long2ObjectOpenHashMap<List<Patch>> cols = GROUND.get(RadiationTracker.dimensionId(level));
 		Long2ObjectOpenHashMap<List<Patch>> wet = WATER.get(RadiationTracker.dimensionId(level));
 		if (wet != null && (wet.isEmpty() || level.getFluidState(BlockPos.containing(pos)).is(FluidTags.WATER))) wet = null;      // (waterDose)
 		if (cols == null) cols = new Long2ObjectOpenHashMap<>();
-		if (cols.isEmpty() && wet == null) return 0;
+		if (cols.isEmpty() && wet == null) return new double[2];
 		long now = level.getGameTime();
 		int pcx = (int) Math.floor(pos.x) >> SHIFT, pcz = (int) Math.floor(pos.z) >> SHIFT;
 		double weights = 0, sum = 0;
@@ -668,13 +692,16 @@ public final class Contamination {
 				double dx = cx * 4 + 2 - pos.x, dz = cz * 4 + 2 - pos.z;
 				double w = 1 / (1 + (dx * dx + dz * dz) / 16);
 				weights += w;
-				double puddle = wet == null ? 0 : puddle(level, wet.get(column(cx, cz)), pos, now) * w;
+				double puddle = wet == null ? 0 : puddle(level, wet.get(column(cx, cz)), pos, now, false) * w;
 				if (puddle > EmitterIndex.NEGLIGIBLE) {
 					if (open < 0) open = Shelter.fromFallout(level, pos, config);
 					int top = wet.get(column(cx, cz)).getFirst().y;
 					double value = puddle * (open > 0.99 ? open : Math.max(open, RadiationTracker.transmission(level, new Vec3(cx * 4 + 2, top + 0.5, cz * 4 + 2), pos, null, config)));
 					sum += value;
-					if (parts != null) parts[4] += value;
+					if (parts != null) {
+						parts[4] += value;
+						parts[5] += value * puddle(level, wet.get(column(cx, cz)), pos, now, true) * w / puddle;
+					}
 				}
 				List<Patch> list = cols.get(column(cx, cz));
 				if (list == null) continue;
@@ -718,14 +745,7 @@ public final class Contamination {
 				}
 			}
 		}
-		if (parts != null && weights > 0) {
-			breakdown.add(Breakdown.Kind.GROUND_FALLOUT, "", null, parts[0] / weights);
-			breakdown.add(Breakdown.Kind.GROUND_ACTIVATED, "", null, parts[1] / weights);
-			breakdown.add(Breakdown.Kind.GROUND_ZERO, "", null, parts[2] / weights);
-			breakdown.add(Breakdown.Kind.GROUND_LASTING, "", null, parts[3] / weights);
-			breakdown.add(Breakdown.Kind.SHALLOW_WATER, "", null, parts[4] / weights);
-		}
-		return weights > 0 ? sum / weights : 0;
+		return new double[]{sum, weights};
 	}
 
 	/**
@@ -743,7 +763,7 @@ public final class Contamination {
 		breakdown.add(Breakdown.Kind.WATER_LASTING, "", null, r.lasting() * k);
 	}
 
-	private static double puddle(ServerLevel level, List<Patch> list, Vec3 pos, long now) {
+	private static double puddle(ServerLevel level, List<Patch> list, Vec3 pos, long now, boolean activationOnly) {
 		if (list == null) return 0;
 		double sum = 0;
 		for (Patch p : list) {
@@ -753,7 +773,7 @@ public final class Contamination {
 			if (!level.hasChunk(x >> 4, z >> 4)) continue;
 			while (depth < 4 && water(level, x, p.y - 1 - depth, z)) depth++;
 			if (depth >= 4) continue;
-			sum += (p.zeroAt(now) + p.activatedAt(now)) * (h <= 1.5 ? 1 : 1 / (1 + (h - 1.5) / 8)) * Math.pow(0.65, depth - 1);
+			sum += ((activationOnly ? 0 : p.zeroAt(now)) + p.activatedAt(now)) * (h <= 1.5 ? 1 : 1 / (1 + (h - 1.5) / 8)) * Math.pow(0.65, depth - 1);
 		}
 		return sum;
 	}

@@ -157,7 +157,7 @@ public class RadiationConfig {
 		public float plantDeathRads = 1.0f;
 		/** Grass, podzol and farmland die back to bare dirt. */
 		public float grassToDirtRads = 2.0f;
-		/** Dirt of every kind turns to sand: nothing lives in the soil any more and it crumbles. */
+		/** Dirt of every kind turns to sand: nothing lives in the soil any more and it crumbles. Activation by neutrons does not count. */
 		public float soilToSandRads = 25.0f;
 		/** What has withered comes back once the place is completely free of radiation. */
 		public boolean regrows = true;

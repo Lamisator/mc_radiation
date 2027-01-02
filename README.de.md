@@ -14,7 +14,7 @@ Online-Handbuch: https://mchamradio.antwire.net/handbook/radiation/
    (jede aktuelle Loader-Version, mindestens 0.19.5).
 2. Öffne in der Instanz **Edit → Mods** und klicke auf **Download mods**. Suche nach **Fabric API** und
    installiere es. Radiation braucht es.
-3. Klicke auf **Add file** und wähle `radiation-1.21.1.jar`, oder zieh die Jar auf die Mod-Liste.
+3. Klicke auf **Add file** und wähle `radiation-1.21.2.jar`, oder zieh die Jar auf die Mod-Liste.
 4. Starte die Instanz.
 
 Für einen Mehrspieler-Server legst du dieselbe Jar plus Fabric API in den `mods`-Ordner des Servers. Jeder
@@ -264,7 +264,7 @@ der Stelle ab, also schützen Beton, Wasser und Erde ein Feld genau so, wie sie 
 | 0,3 rad/s | Laub stirbt ab und fällt: Bäume stehen kahl |
 | 1 rad/s | Feldfrüchte, Blumen, Gras, Farne und Setzlinge sterben ab; wo sie stehen können, bleiben tote Büsche zurück |
 | 2 rad/s | Gras, Podsol, Moos und Ackerboden sterben zu nackter Erde ab |
-| 25 rad/s | Erde jeder Art wird zu Sand: Im Boden lebt nichts mehr |
+| 25 rad/s | Erde jeder Art wird zu Sand: Im Boden lebt nichts mehr. Seit 1.21.2 zählt durch Neutronen aktivierter Boden hier nicht mit, damit nichts abrutscht, was darauf steht |
 | 0,01 rad/s | Tiere und Dorfbewohner nehmen Rad genau wie Spieler auf (seit 1.6.0): dieselben Krankheitsstufen und Wirkungen (Hunger ab 250, Schwäche ab 500, Langsamkeit ab 750), derselbe Anteil ihrer Gesundheit geht verloren, tot bei 1000. Untote kümmert das nicht. |
 
 Ist das realistisch? Ungefähr, nur zeigen Pflanzen es langsamer als hier: 0,01 rad/s sind 8,6 Gy am Tag, das
@@ -611,7 +611,7 @@ beim Laden aktualisiert; 1.8.0 leert `food.notContaminating`, wenn es noch die a
 | `ecology.leafDeathRads` | 0.3 | Laub stirbt ab |
 | `ecology.plantDeathRads` | 1.0 | Feldfrüchte, Blumen, Gras, Farne und Setzlinge sterben ab |
 | `ecology.grassToDirtRads` | 2.0 | Gras, Podsol, Moos und Ackerboden werden zu Erde |
-| `ecology.soilToSandRads` | 25.0 | Erde wird zu Sand |
+| `ecology.soilToSandRads` | 25.0 | Erde wird zu Sand (Aktivierung durch Neutronen zählt nicht) |
 | `ecology.regrows` | true | Verdorrtes kommt zurück, sobald der Ort vollständig frei von Strahlung ist |
 | `ecology.animalsTakeRads` | true | Tiere und Dorfbewohner nehmen Rad genau wie Spieler auf (ab 0,01 rad/s): dieselben Krankheitsstufen und Wirkungen, derselbe Anteil ihrer Gesundheit geht verloren, Tod bei `maxRads` |
 | `food.enabled` | true | Nahrung trägt Kontamination, und sie zu essen gibt Rad |
@@ -733,7 +733,7 @@ Braucht JDK 25.
 ./gradlew build
 ```
 
-Die Mod-Jar landet in `build/libs/radiation-1.21.1.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
+Die Mod-Jar landet in `build/libs/radiation-1.21.2.jar`. `./gradlew runClient` startet einen Entwicklungs-Client
 mit geladener Mod. `./gradlew runClientGameTest` führt die Screenshot-Tour durch den Bunker aus,
 `./gradlew runClientGameTest -Pscene=ecology` den Test für Land, Feldfrüchte und Abschirmung.
 `./gradlew runClientGameTest -Pscene=food` den Test für verstrahlte Nahrung (Ernte, Brot, Fleisch, Ofen, Lager, Essen, Tooltips).
